@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "reference": "Preserved local SensDoc encoder benchmark records",
+  "seed": 42,
+  "epochs": 5,
+  "hardware": "NVIDIA RTX A6000",
+  "validation": "Legacy stratified validation split",
+  "checkpoint": "Validation macro F1",
+  "averaging": "macro",
+  "score_unit": "percent",
+  "wall_time_unit": "minutes",
+  "rows": [
+    {"method": "BERT", "context_cap": 512, "f1_epoch": 4, "nll_epoch": 3, "precision": 88.15, "recall": 88.11, "f1": 88.10, "wall_time": 3.4, "accuracy": null, "qwk": null, "mean_realized_cost": null},
+    {"method": "mmBERT", "context_cap": 8192, "f1_epoch": 5, "nll_epoch": 3, "precision": 93.87, "recall": 93.63, "f1": 93.66, "wall_time": 28.5, "accuracy": null, "qwk": null, "mean_realized_cost": null},
+    {"method": "mmBERT", "context_cap": 512, "f1_epoch": 3, "nll_epoch": 3, "precision": 91.61, "recall": 91.54, "f1": 91.55, "wall_time": 5.6, "accuracy": null, "qwk": null, "mean_realized_cost": null},
+    {"method": "XLM-R", "context_cap": 512, "f1_epoch": 5, "nll_epoch": 2, "precision": 84.38, "recall": 84.44, "f1": 84.39, "wall_time": 4.5, "accuracy": null, "qwk": null, "mean_realized_cost": null}
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "reference": "Ndiaye et al., IEEE SMC 2024, Table III",
+  "doi": "10.1109/SMC54092.2024.10831852",
+  "averaging": null,
+  "score_unit": "percent",
+  "rows": [
+    {"method": "Clustering*", "dataset": "I", "precision": 27, "recall": 27, "f1": 27, "accuracy": null, "qwk": null, "mean_realized_cost": null},
+    {"method": "BiLSTM*", "dataset": "I", "precision": 62.9, "recall": 62.5, "f1": 62.7, "accuracy": null, "qwk": null, "mean_realized_cost": null},
+    {"method": "BERT*", "dataset": "I", "precision": 81.7, "recall": 81.6, "f1": 81.6, "accuracy": null, "qwk": null, "mean_realized_cost": null},
+    {"method": "Clustering*", "dataset": "II", "precision": 29.3, "recall": 27.2, "f1": 28.1, "accuracy": null, "qwk": null, "mean_realized_cost": null},
+    {"method": "BiLSTM*", "dataset": "II", "precision": 57.4, "recall": 57.3, "f1": 57.3, "accuracy": null, "qwk": null, "mean_realized_cost": null},
+    {"method": "BERT*", "dataset": "II", "precision": 86.5, "recall": 86.2, "f1": 86.3, "accuracy": null, "qwk": null, "mean_realized_cost": null},
+    {"method": "Clustering*", "dataset": "III", "precision": 29.07, "recall": 26.88, "f1": 27.90, "accuracy": null, "qwk": null, "mean_realized_cost": null},
+    {"method": "BiLSTM*", "dataset": "III", "precision": 64.90, "recall": 64.80, "f1": 64.90, "accuracy": null, "qwk": null, "mean_realized_cost": null},
+    {"method": "BERT*", "dataset": "III", "precision": 90.80, "recall": 90.80, "f1": 90.80, "accuracy": null, "qwk": null, "mean_realized_cost": null}
+  ]
+}

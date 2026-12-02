@@ -1,0 +1,832 @@
+{
+  "schema_version": 1,
+  "approval": {
+    "date": "2026-12-01",
+    "policy": "Normalised equality plus the 56 individually reviewed revision links",
+    "source_hash": "7b328a2c35b491f8019de206154f42fc88cc2937a0093cc2de9aa833b9b1e1b8",
+    "review_sha256": "a8f670edde3f965ad7f755facfe9f2f429d919bf555fa782b232f0d6a25f1cb0",
+    "accepted_links": 221,
+    "reviewed_revision_links": 56,
+    "removed_training_records": 103,
+    "clean_partition_sizes": {
+      "train": 2845,
+      "validation": 316,
+      "test": 816
+    },
+    "train_test_families": "Exclude all training members of families that touch the supplied test set",
+    "equivalent_training": "Keep the first source filename per same-label equivalent family and quarantine all records in a conflicting-label equivalent family",
+    "training_revisions": "Keep distinct revisions in a shared fitting or validation family",
+    "test": "Preserve every supplied record and its duplicate-family identity"
+  },
+  "source_hash": "7b328a2c35b491f8019de206154f42fc88cc2937a0093cc2de9aa833b9b1e1b8",
+  "audit_fingerprint": "ce12d1fab7e82274adaf8031e0ac74053b6009c5b490210fd3a1fa42ae5037d6",
+  "individually_reviewed_pairs": 114,
+  "reported_pairs": 612,
+  "accepted_equality_pairs": 165,
+  "accepted_revision_links": 56,
+  "exclusions": [
+    {
+      "doc_id": "e3e207ff12d61f05647c9d3d",
+      "filename": "train/vicuna13syn_en_confidential_00.txt",
+      "group_id": "2714494f76746cf18a6ddbd59503599b37c9a45053fa8f7aa8a1bede7d464c08",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "658aba8142d396b047ea6df3",
+      "filename": "train/vicuna13syn_en_confidential_01.txt",
+      "group_id": "2714494f76746cf18a6ddbd59503599b37c9a45053fa8f7aa8a1bede7d464c08",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "77b202cf8105f5cdcc1570e1",
+      "filename": "train/vicuna13syn_en_confidential_02.txt",
+      "group_id": "2714494f76746cf18a6ddbd59503599b37c9a45053fa8f7aa8a1bede7d464c08",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "3b7f3a4ac5c9b74706687168",
+      "filename": "train/vicuna13syn_en_confidential_03.txt",
+      "group_id": "2714494f76746cf18a6ddbd59503599b37c9a45053fa8f7aa8a1bede7d464c08",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "ea7168558972d3de31f6394b",
+      "filename": "train/vicuna13syn_en_confidential_04.txt",
+      "group_id": "2714494f76746cf18a6ddbd59503599b37c9a45053fa8f7aa8a1bede7d464c08",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "aa1d1ad190745282cd5d7314",
+      "filename": "train/vicuna13syn_en_confidential_05.txt",
+      "group_id": "2714494f76746cf18a6ddbd59503599b37c9a45053fa8f7aa8a1bede7d464c08",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "f1f27a91ccd6cfabe70d26b1",
+      "filename": "train/vicuna13syn_en_confidential_33.txt",
+      "group_id": "d605fcc8ce34fb8e9b2e4c3245125e1707674c1bad25c2000df587251e0d3332",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "ac28e0d20af497fbdf6504cb",
+      "filename": "train/vicuna13syn_en_confidential_42.txt",
+      "group_id": "452fd1dcb8c732d1ae47e1f415cc4beae6cbc3ab0a80b6dd28c297478873031f",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "c7e167a192f368d778f5eefb",
+      "filename": "train/vicuna13syn_en_confidential_49.txt",
+      "group_id": "b4e897a4d3dd0c6308d0720e3acdb0c41b74270d31e61e69a22807cda07a5f91",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "db55fa47b7fbeed63331e12a",
+      "filename": "train/vicuna13syn_en_confidential_54.txt",
+      "group_id": "452fd1dcb8c732d1ae47e1f415cc4beae6cbc3ab0a80b6dd28c297478873031f",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "bee18e8a1047dedb84664a8a",
+      "filename": "train/vicuna13syn_en_confidential_63.txt",
+      "group_id": "7c812143e77da55b10484b9c9b49100d43eec0536f7d3f3a5d969c7c08da3b74",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "e7ac9fa8178a161e6b945c41",
+      "filename": "train/vicuna13syn_en_confidential_68.txt",
+      "group_id": "d67a95cae21cce6bd6f9df3a60d77a276657b47777c4a0ec84083ff39089e5ff",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "16ce61ac04064d5de6bf3140",
+      "filename": "train/vicuna13syn_en_confidential_71.txt",
+      "group_id": "2ff540ad95f975ec774402fff9b2766a36e4b1ec58966bb00bd876099958f42f",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "8eceb3007d6a4e5bc74b6e10",
+      "filename": "train/vicuna13syn_en_confidential_76.txt",
+      "group_id": "42265dfc96fc184d2c0634643379c00fcd04b6c83506d84cab0f108cd6eb12fe",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "adc8d0879d532a37e11a2542",
+      "filename": "train/vicuna13syn_en_confidential_guideline_2.txt",
+      "group_id": "55dce11e9185b9443ec171f421838e627113741ad96282834c7b6a6e818d6137",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "2d5b22cd822377d50ce064f3",
+      "filename": "train/vicuna13syn_en_confidential_guideline_29.txt",
+      "group_id": "51fee001a437748c57c59b55ab8e51d9953763da43d8c48e1d13764b91c81c4c",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "261134ec2998edfdcbf2fe9a",
+      "filename": "train/vicuna13syn_en_confidential_guideline_36.txt",
+      "group_id": "50913f486dc2629e5615bc710cd75e06e7d1d54da674c7564ea58bff1b239483",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "8d6e137a6c000e0fe147537d",
+      "filename": "train/vicuna13syn_en_confidential_guideline_41.txt",
+      "group_id": "7ea0e9ef32b4bba2723ad410f5cacd9b3ffe4d8e4570fd120c5a352979fe92ab",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "4d1d6a66bcd3d5a996096d6c",
+      "filename": "train/vicuna13syn_en_confidential_guideline_5.txt",
+      "group_id": "cd4f89c8069bf5cba29f786f103331a51aa3d85fe73cf9d748100cd6087db073",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "e5924f35cc3e781af57b2db4",
+      "filename": "train/vicuna13syn_en_internal_14.txt",
+      "group_id": "7be422d7726623f0a969c783d9f0b1826d8f32a09142f0a875fc053926436b83",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "38d394712b3d1e5892b552a6",
+      "filename": "train/vicuna13syn_en_internal_24.txt",
+      "group_id": "02fb80c04cfe471c8cb52bb76f5aead3ccf8be13d13aef1b443d8cc3e74ee0b0",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "d2c305b2c7e65bdd6f5920dd",
+      "filename": "train/vicuna13syn_en_internal_43.txt",
+      "group_id": "7be422d7726623f0a969c783d9f0b1826d8f32a09142f0a875fc053926436b83",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "73267ca0e9d2167ffbbb46c9",
+      "filename": "train/vicuna13syn_en_internal_44.txt",
+      "group_id": "7be422d7726623f0a969c783d9f0b1826d8f32a09142f0a875fc053926436b83",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "dea08229e43058d225a603f7",
+      "filename": "train/vicuna13syn_en_internal_48.txt",
+      "group_id": "6a6a66d6572ac9c3a294ad080d6c0a1e6d28c4c2f9609e32ba043ad2f5e7244c",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "2e48bc7ed65b514f988f0a93",
+      "filename": "train/vicuna13syn_en_internal_59.txt",
+      "group_id": "58379166d4e17d516721d1ee3e6d0810b6a3cbc02ebdafcbe9eb4f2dcc628835",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "0929736963d1b65ee3b6c329",
+      "filename": "train/vicuna13syn_en_internal_60.txt",
+      "group_id": "7be422d7726623f0a969c783d9f0b1826d8f32a09142f0a875fc053926436b83",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "534f33d2df3f8372e6cbf1ae",
+      "filename": "train/vicuna13syn_en_internal_64.txt",
+      "group_id": "c17d27a5453e65b21e90eb7334680c145a9b0a16aac353c96446cd70cc485266",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "20e16613cbfe563dd00ab1f0",
+      "filename": "train/vicuna13syn_en_internal_65.txt",
+      "group_id": "7be422d7726623f0a969c783d9f0b1826d8f32a09142f0a875fc053926436b83",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "295a888a2f8f58cb553b29f3",
+      "filename": "train/vicuna13syn_en_internal_68.txt",
+      "group_id": "e6a62b74c58d3dfc8311a5ba12522306ee5189c9b351605b6cd1de7244838ea3",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "631a60bc7afc3a4eca928179",
+      "filename": "train/vicuna13syn_en_internal_69.txt",
+      "group_id": "08885a8164cc4a32862c331e577fe9dd605ccd46b2da804298ff37f03b00c31c",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "ad9f26677656851c146d3c35",
+      "filename": "train/vicuna13syn_en_internal_76.txt",
+      "group_id": "4b0dcacf2ccac1094f0fff4e08384e00fa0fb83d9b7a81aba63b69da3d421ee5",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "f92cbcde2d00d14776d0449d",
+      "filename": "train/vicuna13syn_en_internal_78.txt",
+      "group_id": "66cb30f41d82cec5b39ba43ffe7d01741bbd5c41e38b1de0c75ac49e881a80cb",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "5c021068d110a2ce300748b5",
+      "filename": "train/vicuna13syn_en_internal_79.txt",
+      "group_id": "7be422d7726623f0a969c783d9f0b1826d8f32a09142f0a875fc053926436b83",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "00636cea6c25f46c82464388",
+      "filename": "train/vicuna13syn_en_internal_guideline_11.txt",
+      "group_id": "643d44204c182346423aeb9c08a822c660935c562262cbe82910a39e6eef7634",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "d7839bf61e9f954c5b4c9611",
+      "filename": "train/vicuna13syn_en_internal_guideline_26.txt",
+      "group_id": "628e82f06df770c293de83cce0c27ca5d7b11dd305d378e7af74383c2d76b7dc",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "2b3c2357e9c27dc95d8a494c",
+      "filename": "train/vicuna13syn_en_internal_guideline_27.txt",
+      "group_id": "69f41485d738e5c2ed5e92d9cb1b0126a2679d9b93b78313a252efeba05adce9",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "af326d3ada7e7c9a67513ac7",
+      "filename": "train/vicuna13syn_en_internal_guideline_30.txt",
+      "group_id": "12eab389c0d062d51de10c35d8bc5b78d6f5a1828bfba4a2bcf153ab9e286ac8",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "df4dcfdd45cf250551de38f2",
+      "filename": "train/vicuna13syn_en_internal_guideline_36.txt",
+      "group_id": "760e053f75534b8229961d3ebed8afaaaa22f437bac9a3c39102f0f1bddbb968",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "bc88961a7fb01368e0a60eca",
+      "filename": "train/vicuna13syn_en_public_32.txt",
+      "group_id": "a8584368209da4f6383d09379f12073bf2b2f97f8c4301735f3fca87f0fa1ef7",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "aa87cb83546b8236ad9ac9b3",
+      "filename": "train/vicuna13syn_en_public_45.txt",
+      "group_id": "3d12a28ae4762138c9781384bd3a7b18621b2ebeecec45d5e7aa8af0d6828104",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "80d5bda99f2352432a501641",
+      "filename": "train/vicuna13syn_en_public_50.txt",
+      "group_id": "55953cc0b1f87609c43d65e4351c51b2c4fa4725ccedc79d4dd8c6ec972bd668",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "d0efb0217ceadfd6e9c7f70c",
+      "filename": "train/vicuna13syn_en_public_55.txt",
+      "group_id": "3d12a28ae4762138c9781384bd3a7b18621b2ebeecec45d5e7aa8af0d6828104",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "8c2f788c46024c19c9ac6b06",
+      "filename": "train/vicuna13syn_en_public_65.txt",
+      "group_id": "de2ac90291b8d66ce084636ec69790e255be038c86e4fd8a884b41cabfae64fd",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "e714c12c0c2d2451fdfc9729",
+      "filename": "train/vicuna13syn_en_public_67.txt",
+      "group_id": "1cc07c85a0e193c23ff00ea183c1334c47659529168549f539abd3626e34e38c",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "d6711ecfdf792d23cd0dad85",
+      "filename": "train/vicuna13syn_en_public_78.txt",
+      "group_id": "3d12a28ae4762138c9781384bd3a7b18621b2ebeecec45d5e7aa8af0d6828104",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "12a2dc8f7d2bc590c08863d3",
+      "filename": "train/vicuna13syn_en_public_80.txt",
+      "group_id": "3d12a28ae4762138c9781384bd3a7b18621b2ebeecec45d5e7aa8af0d6828104",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "6ce3022c47da7343fd5d4eb4",
+      "filename": "train/vicuna13syn_en_public_9.txt",
+      "group_id": "2e6f63a86ec60a7b05eb36acacd79e48f24cdff255bedc2e29e2bf2d0c661e15",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "5fe2cdb1b6ad7e9ccf7cc8ed",
+      "filename": "train/vicuna13syn_en_public_guideline.txt",
+      "group_id": "99f6d70fe4f13616d951e2251faa32c705aed7f377855d117c9b8dcd66becf14",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "4e02bd39cc986d8fb66923e3",
+      "filename": "train/vicuna13syn_en_public_guideline_17.txt",
+      "group_id": "7c665390cb06461135404853ffd04f13b65f1b974b09f37558d5a2e01d7752b3",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "e20f5d8928b4f8a9f7a81e9a",
+      "filename": "train/vicuna13syn_en_public_guideline_32.txt",
+      "group_id": "a84c4719aad243722045f82122b8eaec6856702b8b9b7386e4381b95e7887c56",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "15b73376d381ca924641fec1",
+      "filename": "train/vicuna13syn_en_public_guideline_34.txt",
+      "group_id": "ca0dbc0c9d408ca3c2dac735b405dfe121b0b5ff87e5ebe6b14cc96e4cf99095",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "9cffac502c6a522af00f5fe8",
+      "filename": "train/vicuna13syn_en_public_guideline_37.txt",
+      "group_id": "5fe0ac9fcf700ce238fc7f3b67f21c02d7c346aaa1dad87b7fc9d760534eee58",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "8f2dcc1a0efff38a02036144",
+      "filename": "train/vicuna13syn_en_public_guideline_44.txt",
+      "group_id": "1d7ac5e26c88312805f194a2e29ef52e55e420a89481ae82b7dbaa50ac7d96e5",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "56f9c137d1a2d996d36d2d34",
+      "filename": "train/vicuna13syn_en_public_guideline_5.txt",
+      "group_id": "021d83caa9f40e62ce19e8a9f0d55bb1bd380858d05a3b1f5a9a107fb43892da",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "6f1e61fc0a191e44d7602221",
+      "filename": "train/vicuna13syn_en_public_guideline_7.txt",
+      "group_id": "56fcd52dca51451509195b4fc8611af4c3f5568f4169aecf05c2203bdba43a80",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "f5bdf124d190e6a0a07fc0e2",
+      "filename": "train/vicuna13syn_en_restricted_11.txt",
+      "group_id": "59d08081977b2ce1e28fdae1a0c96e43538d061bfcf4f30a64fadcc245a3737f",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "255fa32299d1e698094cd3c8",
+      "filename": "train/vicuna13syn_en_restricted_21.txt",
+      "group_id": "7de425a432b2ec5fcffbdd07f582b2be470d08db4938703b39d6bff550fde796",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "74c98fc3fe01fd25621550b3",
+      "filename": "train/vicuna13syn_en_restricted_26.txt",
+      "group_id": "92bb9fdf5fa529a45fedae4743e305b186f02ae58bc71ce1a6f64b2dbb4646da",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "c7cb2cc049d5f7792b48e199",
+      "filename": "train/vicuna13syn_en_restricted_30.txt",
+      "group_id": "ecbac3bda6cfcce59d9712c601c2e80c5164def26ca008300f8c06002b3154af",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "1e0d7e75d1d6250990178f3f",
+      "filename": "train/vicuna13syn_en_restricted_35.txt",
+      "group_id": "92bb9fdf5fa529a45fedae4743e305b186f02ae58bc71ce1a6f64b2dbb4646da",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "22839971f678ec85018164db",
+      "filename": "train/vicuna13syn_en_restricted_43.txt",
+      "group_id": "92bb9fdf5fa529a45fedae4743e305b186f02ae58bc71ce1a6f64b2dbb4646da",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "32db270ffcb0ee6616a53a14",
+      "filename": "train/vicuna13syn_en_restricted_46.txt",
+      "group_id": "9355afe5e08d5158fe17e98605410a0df0bf190267ba372309fdcb918a7c1e67",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "201bfe60ca1e3bac6f3f4f5d",
+      "filename": "train/vicuna13syn_en_restricted_5.txt",
+      "group_id": "6adb86949306ce277ebba4286da9638ae47177aa2993a011f8df8f3396d53563",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "138857d8b1994ead09f4d5d4",
+      "filename": "train/vicuna13syn_en_restricted_54.txt",
+      "group_id": "92bb9fdf5fa529a45fedae4743e305b186f02ae58bc71ce1a6f64b2dbb4646da",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "0faa693496add3bf234e0c73",
+      "filename": "train/vicuna13syn_en_restricted_55.txt",
+      "group_id": "92bb9fdf5fa529a45fedae4743e305b186f02ae58bc71ce1a6f64b2dbb4646da",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "c5ea68777587f9278be325ce",
+      "filename": "train/vicuna13syn_en_restricted_58.txt",
+      "group_id": "92bb9fdf5fa529a45fedae4743e305b186f02ae58bc71ce1a6f64b2dbb4646da",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "66ab6584b4dd7e1e62988a2e",
+      "filename": "train/vicuna13syn_en_restricted_6.txt",
+      "group_id": "98b0b29c10748252d92652764ac39ed60377de22cdc5c035160354ece877e390",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "33d98ced5ff17479dcaa8630",
+      "filename": "train/vicuna13syn_en_restricted_60.txt",
+      "group_id": "92bb9fdf5fa529a45fedae4743e305b186f02ae58bc71ce1a6f64b2dbb4646da",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "0943b122574fead7a252615d",
+      "filename": "train/vicuna13syn_en_restricted_66.txt",
+      "group_id": "92bb9fdf5fa529a45fedae4743e305b186f02ae58bc71ce1a6f64b2dbb4646da",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "85c37810c92b1e086ddee089",
+      "filename": "train/vicuna13syn_en_restricted_7.txt",
+      "group_id": "2adf002e5ec783f7480477d498a66accf2063f73860e1721b1d4768a6e5c0037",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "27907aef9bb1a99adbb3df22",
+      "filename": "train/vicuna13syn_en_restricted_78.txt",
+      "group_id": "92bb9fdf5fa529a45fedae4743e305b186f02ae58bc71ce1a6f64b2dbb4646da",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "c21aff82410d95b1c57a6339",
+      "filename": "train/vicuna13syn_en_restricted_guideline.txt",
+      "group_id": "0c26c7cd816d38ca44a39b5beceb38e365ca43cada930deb9b263b3d013fbacd",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "64f181edf9fbd1f2b83f271f",
+      "filename": "train/vicuna13syn_en_restricted_guideline_10.txt",
+      "group_id": "a9d11dfc465c01d6bfdd72cefe0b33985f304fead2fbdae2b3732c07d6629667",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "204cbefd60af90758af86a97",
+      "filename": "train/vicuna13syn_en_restricted_guideline_2.txt",
+      "group_id": "6b58cc74d6f23cfa1ae99fa7095976fd2efcce7dae1295b560ef18fc11ccecc0",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "b370f716846738db091fb4d3",
+      "filename": "train/vicuna13syn_en_restricted_guideline_24.txt",
+      "group_id": "f3d182a20ce75bd4cd1d299f849002fabb0f3eb795d45389c2f6e1e9ea032537",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "72117cfe35859f4149274c30",
+      "filename": "train/vicuna13syn_en_restricted_guideline_42.txt",
+      "group_id": "8160e50bab3a0352cf903f3a9dfefccb5394f2ab90e23344324964f5592df45f",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "7bd26c78b1bdd86c04f9ab6e",
+      "filename": "train/vicuna13syn_en_restricted_guideline_8.txt",
+      "group_id": "ca8972db3bb8454c0424826b44f7eadb1c406686951f119aa22c74fc62c4d8e3",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "a71423981b347e2fa09ce1b6",
+      "filename": "train/vicuna13syn_fr_confidential_30.txt",
+      "group_id": "8d5398f2be642a509137a02621d78e03c6d12c294789bf541ea6bc4608f8f76f",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "76e65cb80db9e896a50b6f25",
+      "filename": "train/vicuna13syn_fr_confidential_57.txt",
+      "group_id": "0d680d811647ed2a638aba8e7bf2ff11083a9fd0ab9ba120b7e8a31ae705d181",
+      "reason": "Conflicting equivalent labels"
+    },
+    {
+      "doc_id": "da8a3c8c293777736c27ae70",
+      "filename": "train/vicuna13syn_fr_internal.txt",
+      "group_id": "c810f9e0eb67754e2008c2501e3e6f280423d20bb4833743ef6c4961d750e1d3",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "04332f4d1875850e8e8485d1",
+      "filename": "train/vicuna13syn_fr_internal_0.txt",
+      "group_id": "0d680d811647ed2a638aba8e7bf2ff11083a9fd0ab9ba120b7e8a31ae705d181",
+      "reason": "Conflicting equivalent labels"
+    },
+    {
+      "doc_id": "b4af21fadd4f47bb25929366",
+      "filename": "train/vicuna13syn_fr_internal_47.txt",
+      "group_id": "801a8f9bd9401b551b4cf75f7f592a90a508b4c2ebdf40dfe5eccd9a649d5308",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "badd03fefff76b6b3678022d",
+      "filename": "train/vicuna13syn_fr_public_09.txt",
+      "group_id": "ae7fa948eb6807d1393be44b57363997a302627b8d44a4a6cc239fdded7a2f02",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "4ccc1d534a2362a77f8da317",
+      "filename": "train/vicuna13syn_fr_public_38.txt",
+      "group_id": "2ba18a0738e216294b8b3f7b7039117e2b23c024c0040b6226e1d1e84df23dd4",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "c931e9cae62e88508eaae92a",
+      "filename": "train/vicuna13syn_fr_restricted_23.txt",
+      "group_id": "d16171d0a15d9caa86dcc341d42ac8b18e1f74452bcd9f41a794b8e5fbb4cc28",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "53e6d067e3c430b83387200a",
+      "filename": "train/vicuna13syn_fr_restricted_81.txt",
+      "group_id": "89d41558e6e569322b74ae306acb9014181c9b55db88df18cd47ccdcd73b862c",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "d95e8c1aa201c5d456ed9852",
+      "filename": "train/vicuna13syn_fr_restricted_93.txt",
+      "group_id": "5141efede79a782d7468a4c77bb2d8ea53518d04a29f3c2096563c27619e9d3e",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "f08de02609ed31071074f77a",
+      "filename": "train/vicuna13syn_fr_restricted_94.txt",
+      "group_id": "f6a1b4b7f0b4651ce0bce4b80a02faa366a8fb1c3f78168966a073ec2ae3675f",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "672931ff72e19276c992ef50",
+      "filename": "train/vicuna_en_internal_24.txt",
+      "group_id": "042a7fbb248a0abaf2070242de8a780b39bb71a775acef5ce4f1c3db7ae36eb1",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "3f26687b0056ff24087d9e96",
+      "filename": "train/vicuna_en_internal_60.txt",
+      "group_id": "0e03283e09144de581c94df7db83228794d5949e7ef22f53603f8370139f58cc",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "c42ba941787dba64d473ae94",
+      "filename": "train/vicuna_en_public_20.txt",
+      "group_id": "c002161a982922abf21225aea57d75fd677c9746100cd786da892d91aad3edde",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "e5e0a24fdf1697171c306f63",
+      "filename": "train/vicuna_en_public_71.txt",
+      "group_id": "3686e14d1b8eb9890a86f84e89638f37dfdde472fa4d5f277f1a70945aa7a64c",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "a40f4cba70639d3774237a23",
+      "filename": "train/vicuna_en_public_77.txt",
+      "group_id": "9ca349b11cb176f172e71aff8111d7de5a8117996d5bcdc40b55370e8d1274f4",
+      "reason": "Equivalent training copy"
+    },
+    {
+      "doc_id": "077c31e3ee12339a4aa7b2f0",
+      "filename": "train/vicuna_en_public_guideline_13.txt",
+      "group_id": "87cc9e46d1f6114f555717c078e26cc91988d1288f9bfba10a072ea7c76dbf42",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "9074a22856937c77b9f2902e",
+      "filename": "train/vicuna_en_restricted_07.txt",
+      "group_id": "e1f8abfdd876dd133574688fe9348a11209b563c9c212ef4470ac8f68d8877bf",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "676f38bee97950d0ad8b09ec",
+      "filename": "train/vicuna_en_restricted_52.txt",
+      "group_id": "2adf002e5ec783f7480477d498a66accf2063f73860e1721b1d4768a6e5c0037",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "21cf1326e6a190f9b1b4f75b",
+      "filename": "train/vicuna_en_restricted_guideline_33.txt",
+      "group_id": "56e9b23d1e54935b95b322a43fb57d8c97e5b2f8d662da1726e19561dd6b89b1",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "382beff202fda9fe4d2de17c",
+      "filename": "train/vicuna_fr_confidential_64.txt",
+      "group_id": "108977295f67b5e1ef84fa40bc8db596df5c134a6a17c606acd2984a91f36984",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "d7ced3192627f41ca285de61",
+      "filename": "train/vicuna_fr_internal_54.txt",
+      "group_id": "ff59489aad2efe0e52c7311c089ef66e6ac5b5623276e1ba75e81c99bb21d1ed",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "5e5296c90ae800945f0d5d05",
+      "filename": "train/vicuna_fr_internal_85.txt",
+      "group_id": "424aedf3713b12767d46d26169215a5201d908a20292623d232114be953c2453",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "72b786b50f674dabd14bf857",
+      "filename": "train/vicuna_fr_internal_86.txt",
+      "group_id": "0d680d811647ed2a638aba8e7bf2ff11083a9fd0ab9ba120b7e8a31ae705d181",
+      "reason": "Conflicting equivalent labels"
+    },
+    {
+      "doc_id": "0e111ec2e7d6ec47b11a551d",
+      "filename": "train/vicuna_fr_public_80.txt",
+      "group_id": "823df9dd0a31305736ce78a8962fa7e87c4c5c76d0a04e02e7f9f363d3f3eea2",
+      "reason": "Group touches test"
+    },
+    {
+      "doc_id": "b2bdfd387184cf314d504dff",
+      "filename": "train/vicuna_fr_restricted_64.txt",
+      "group_id": "222dfb87981f7e7116f0e9001e32b84b200d49d863eab2da4dcd39e0d607e359",
+      "reason": "Group touches test"
+    }
+  ],
+  "reason_counts": {
+    "Group touches test": 50,
+    "Equivalent training copy": 50,
+    "Conflicting equivalent labels": 3
+  },
+  "removed_distribution": {
+    "size": 103,
+    "label": {
+      "confidential": 22,
+      "internal": 27,
+      "public": 24,
+      "restricted": 30
+    },
+    "language": {
+      "en": 86,
+      "fr": 17
+    },
+    "model": {
+      "vicuna": 15,
+      "vicuna13syn": 88
+    }
+  },
+  "training_pool": {
+    "original": {
+      "size": 3264,
+      "label": {
+        "confidential": 899,
+        "internal": 790,
+        "public": 784,
+        "restricted": 791
+      },
+      "language": {
+        "en": 1631,
+        "fr": 1633
+      },
+      "model": {
+        "gpt4": 801,
+        "gpt4syn": 817,
+        "vicuna": 831,
+        "vicuna13syn": 815
+      }
+    },
+    "clean": {
+      "size": 3161,
+      "label": {
+        "confidential": 877,
+        "internal": 763,
+        "public": 760,
+        "restricted": 761
+      },
+      "language": {
+        "en": 1545,
+        "fr": 1616
+      },
+      "model": {
+        "gpt4": 801,
+        "gpt4syn": 817,
+        "vicuna": 816,
+        "vicuna13syn": 727
+      }
+    }
+  },
+  "validation_membership_overlap": 41,
+  "test_multi_document_families": 11,
+  "remaining_cross_source_pairs": 83,
+  "protocol_partitions": {
+    "original": {
+      "train": {
+        "size": 2938,
+        "label": {
+          "confidential": 809,
+          "internal": 711,
+          "public": 706,
+          "restricted": 712
+        },
+        "language": {
+          "en": 1469,
+          "fr": 1469
+        },
+        "model": {
+          "gpt4": 723,
+          "gpt4syn": 727,
+          "vicuna": 751,
+          "vicuna13syn": 737
+        }
+      },
+      "validation": {
+        "size": 326,
+        "label": {
+          "confidential": 90,
+          "internal": 79,
+          "public": 78,
+          "restricted": 79
+        },
+        "language": {
+          "en": 162,
+          "fr": 164
+        },
+        "model": {
+          "gpt4": 78,
+          "gpt4syn": 90,
+          "vicuna": 80,
+          "vicuna13syn": 78
+        }
+      },
+      "test": {
+        "size": 816,
+        "label": {
+          "confidential": 204,
+          "internal": 204,
+          "public": 204,
+          "restricted": 204
+        },
+        "language": {
+          "en": 400,
+          "fr": 416
+        },
+        "model": {
+          "gpt4": 219,
+          "gpt4syn": 203,
+          "vicuna": 189,
+          "vicuna13syn": 205
+        }
+      }
+    },
+    "clean": {
+      "train": {
+        "size": 2845,
+        "label": {
+          "confidential": 789,
+          "internal": 687,
+          "public": 684,
+          "restricted": 685
+        },
+        "language": {
+          "en": 1387,
+          "fr": 1458
+        },
+        "model": {
+          "gpt4": 721,
+          "gpt4syn": 730,
+          "vicuna": 739,
+          "vicuna13syn": 655
+        }
+      },
+      "validation": {
+        "size": 316,
+        "label": {
+          "confidential": 88,
+          "internal": 76,
+          "public": 76,
+          "restricted": 76
+        },
+        "language": {
+          "en": 158,
+          "fr": 158
+        },
+        "model": {
+          "gpt4": 80,
+          "gpt4syn": 87,
+          "vicuna": 77,
+          "vicuna13syn": 72
+        }
+      },
+      "test": {
+        "size": 816,
+        "label": {
+          "confidential": 204,
+          "internal": 204,
+          "public": 204,
+          "restricted": 204
+        },
+        "language": {
+          "en": 400,
+          "fr": 416
+        },
+        "model": {
+          "gpt4": 219,
+          "gpt4syn": 203,
+          "vicuna": 189,
+          "vicuna13syn": 205
+        }
+      }
+    }
+  }
+}

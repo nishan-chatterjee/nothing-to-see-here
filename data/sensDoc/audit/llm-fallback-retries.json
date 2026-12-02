@@ -1,0 +1,701 @@
+{
+  "schema_version": 1,
+  "batches": [
+    {
+      "config_sha256": "fe82a126c24698abd8bbe2e51e1b54cd11620b6bc46bb9fd61a82fa10d18fa60",
+      "max_retries": 3,
+      "implementation_sha256": "ca6dcda4b2b8a59917e518732f44cbe96f3b785f8abba1c70f38611e51233c26",
+      "results": [
+        {
+          "text_sha256": "f3b65e8b9083e17d14dae88fea43368e6fc492f0850bc5c987cb40145627c583",
+          "doc_ids": [
+            "a3060f1ee154c7c1b2d735be"
+          ],
+          "source_split": "train",
+          "old_offsets": [
+            0,
+            2150,
+            2843
+          ],
+          "old_reason": "invalid-boundary-order-or-coverage",
+          "status": "fallback",
+          "new_offsets": null,
+          "reason": "invalid-boundary-order-or-coverage",
+          "attempts": [
+            {
+              "status": "invalid-boundary-order-or-coverage",
+              "seconds": 8.302276303991675,
+              "estimated_prompt_tokens": 949
+            },
+            {
+              "status": "invalid-boundary-order-or-coverage",
+              "seconds": 1.2564674951136112,
+              "estimated_prompt_tokens": 949
+            },
+            {
+              "status": "invalid-boundary-order-or-coverage",
+              "seconds": 1.290418116375804,
+              "estimated_prompt_tokens": 949
+            }
+          ]
+        },
+        {
+          "text_sha256": "164f1b153f51aff4ee8ca1f47acaccf4078e90ef8926731f3aa732836a07a515",
+          "doc_ids": [
+            "6200b92fdd80d42d45a0180e"
+          ],
+          "source_split": "train",
+          "old_offsets": [
+            0,
+            1461,
+            3177,
+            3455
+          ],
+          "old_reason": "invalid-boundary-order-or-coverage",
+          "status": "fallback",
+          "new_offsets": null,
+          "reason": "invalid-boundary-order-or-coverage",
+          "attempts": [
+            {
+              "status": "invalid-boundary-order-or-coverage",
+              "seconds": 11.078519362956285,
+              "estimated_prompt_tokens": 1303
+            },
+            {
+              "status": "invalid-boundary-order-or-coverage",
+              "seconds": 3.5378041714429855,
+              "estimated_prompt_tokens": 1303
+            },
+            {
+              "status": "invalid-boundary-order-or-coverage",
+              "seconds": 3.2641747780144215,
+              "estimated_prompt_tokens": 1303
+            }
+          ]
+        },
+        {
+          "text_sha256": "c27486febab7a32e6643874c670615a1719232cd19d67f6edaee721a12e8cd0e",
+          "doc_ids": [
+            "c76901bd7b6a99d85b3b4e8c"
+          ],
+          "source_split": "train",
+          "old_offsets": [
+            0,
+            1755,
+            2913
+          ],
+          "old_reason": "invalid-boundary-order-or-coverage",
+          "status": "recovered",
+          "new_offsets": [
+            0,
+            1402,
+            1836,
+            2913
+          ],
+          "reason": null,
+          "attempts": [
+            {
+              "status": "ok",
+              "seconds": 8.47073925100267,
+              "estimated_prompt_tokens": 1678,
+              "prompt_tokens": 1678,
+              "completion_tokens": 15
+            }
+          ]
+        },
+        {
+          "text_sha256": "7d3f2e4cedbdd87e0a54d75a4b520025da1e15b7ade8b0c517b1f4fad08f9006",
+          "doc_ids": [
+            "af3407a6b830daf4065fd6a0"
+          ],
+          "source_split": "train",
+          "old_offsets": [
+            0,
+            1645,
+            2521
+          ],
+          "old_reason": "invalid-boundary-order-or-coverage",
+          "status": "recovered",
+          "new_offsets": [
+            0,
+            1645,
+            2437,
+            2521
+          ],
+          "reason": null,
+          "attempts": [
+            {
+              "status": "ok",
+              "seconds": 8.418985079973936,
+              "estimated_prompt_tokens": 1050,
+              "prompt_tokens": 1050,
+              "completion_tokens": 12
+            }
+          ]
+        },
+        {
+          "text_sha256": "6f9d2329ab01fe3c4260587d233c17705123dfda2a57af2b02feb67558b3213e",
+          "doc_ids": [
+            "9942b662811dc239dc0f5988"
+          ],
+          "source_split": "train",
+          "old_offsets": [
+            0,
+            1798,
+            2452
+          ],
+          "old_reason": "invalid-boundary-order-or-coverage",
+          "status": "recovered",
+          "new_offsets": [
+            0,
+            190,
+            1913,
+            2313,
+            2452
+          ],
+          "reason": null,
+          "attempts": [
+            {
+              "status": "ok",
+              "seconds": 1.207956125959754,
+              "estimated_prompt_tokens": 1041,
+              "prompt_tokens": 1041,
+              "completion_tokens": 14
+            }
+          ]
+        },
+        {
+          "text_sha256": "d409c326dca904645b14fc1e665a46a965bf0b5d80d84f4f7957c150bc7966ad",
+          "doc_ids": [
+            "45d4d6afbfa95732bbd8b779"
+          ],
+          "source_split": "train",
+          "old_offsets": [
+            0,
+            1651,
+            2263
+          ],
+          "old_reason": "invalid-boundary-order-or-coverage",
+          "status": "recovered",
+          "new_offsets": [
+            0,
+            383,
+            1248,
+            1556,
+            1971,
+            2263
+          ],
+          "reason": null,
+          "attempts": [
+            {
+              "status": "ok",
+              "seconds": 1.7351321559399366,
+              "estimated_prompt_tokens": 1104,
+              "prompt_tokens": 1104,
+              "completion_tokens": 21
+            }
+          ]
+        },
+        {
+          "text_sha256": "7bfa96db0dcafcef5de35eef3dec4764d987bbaee44ba8ba3912f06c28a80a4c",
+          "doc_ids": [
+            "8e833a5c5b207eb923e1640a"
+          ],
+          "source_split": "train",
+          "old_offsets": [
+            0,
+            2239,
+            2833
+          ],
+          "old_reason": "invalid-boundary-order-or-coverage",
+          "status": "recovered",
+          "new_offsets": [
+            0,
+            2239,
+            2654,
+            2833
+          ],
+          "reason": null,
+          "attempts": [
+            {
+              "status": "ok",
+              "seconds": 1.1440514530986547,
+              "estimated_prompt_tokens": 956,
+              "prompt_tokens": 956,
+              "completion_tokens": 12
+            }
+          ]
+        },
+        {
+          "text_sha256": "257dfd6e500bbfe71d9f481e3b4657c372ef6ae740db0919b747c59991f10a6e",
+          "doc_ids": [
+            "2fc6e095a9833eea4cdeb394"
+          ],
+          "source_split": "train",
+          "old_offsets": [
+            0,
+            1700,
+            2906
+          ],
+          "old_reason": "invalid-boundary-order-or-coverage",
+          "status": "fallback",
+          "new_offsets": null,
+          "reason": "invalid-boundary-order-or-coverage",
+          "attempts": [
+            {
+              "status": "invalid-boundary-order-or-coverage",
+              "seconds": 1.8081499803811312,
+              "estimated_prompt_tokens": 1227
+            },
+            {
+              "status": "invalid-boundary-order-or-coverage",
+              "seconds": 1.5920636001974344,
+              "estimated_prompt_tokens": 1227
+            },
+            {
+              "status": "invalid-boundary-order-or-coverage",
+              "seconds": 1.4754627384245396,
+              "estimated_prompt_tokens": 1227
+            }
+          ]
+        },
+        {
+          "text_sha256": "5e26a2c6d95539305134fa5e5bdf56f8b777328b69534b8918c5556b9764d601",
+          "doc_ids": [
+            "bda750c110ab1aff02a870e5"
+          ],
+          "source_split": "train",
+          "old_offsets": [
+            0,
+            1967,
+            2871
+          ],
+          "old_reason": "invalid-boundary-order-or-coverage",
+          "status": "recovered",
+          "new_offsets": [
+            0,
+            1967,
+            2455,
+            2871
+          ],
+          "reason": null,
+          "attempts": [
+            {
+              "status": "ok",
+              "seconds": 1.097112687304616,
+              "estimated_prompt_tokens": 1113,
+              "prompt_tokens": 1113,
+              "completion_tokens": 12
+            }
+          ]
+        },
+        {
+          "text_sha256": "658426cbea05c8897ae624b3515ff34ec1c655e06bdf9d473f5b9e83509672b1",
+          "doc_ids": [
+            "f73aba2f064f06009ddb0407"
+          ],
+          "source_split": "train",
+          "old_offsets": [
+            0,
+            1931,
+            3137
+          ],
+          "old_reason": "invalid-boundary-order-or-coverage",
+          "status": "recovered",
+          "new_offsets": [
+            0,
+            1931,
+            2875,
+            3137
+          ],
+          "reason": null,
+          "attempts": [
+            {
+              "status": "ok",
+              "seconds": 1.0582881085574627,
+              "estimated_prompt_tokens": 1212,
+              "prompt_tokens": 1212,
+              "completion_tokens": 12
+            }
+          ]
+        },
+        {
+          "text_sha256": "92152c0a07dbbec17775e929c40ea3d5b8ea8fcd973c6de4aa5bacda71e4ad2b",
+          "doc_ids": [
+            "d5972870b0ddbf26e1161574"
+          ],
+          "source_split": "train",
+          "old_offsets": [
+            0,
+            1642,
+            1962
+          ],
+          "old_reason": "invalid-boundary-order-or-coverage",
+          "status": "fallback",
+          "new_offsets": null,
+          "reason": "invalid-boundary-order-or-coverage",
+          "attempts": [
+            {
+              "status": "invalid-boundary-order-or-coverage",
+              "seconds": 1.8602872788906097,
+              "estimated_prompt_tokens": 941
+            },
+            {
+              "status": "invalid-boundary-order-or-coverage",
+              "seconds": 1.611444728448987,
+              "estimated_prompt_tokens": 941
+            },
+            {
+              "status": "invalid-boundary-order-or-coverage",
+              "seconds": 1.5469833388924599,
+              "estimated_prompt_tokens": 941
+            }
+          ]
+        },
+        {
+          "text_sha256": "d6e1ae555e1ff1a92b6daf3d340035d12ad026f74eeee3eec1056e4f9e447aea",
+          "doc_ids": [
+            "82972c59e0fa0c136703df11"
+          ],
+          "source_split": "train",
+          "old_offsets": [
+            0,
+            1694,
+            3174
+          ],
+          "old_reason": "invalid-boundary-order-or-coverage",
+          "status": "recovered",
+          "new_offsets": [
+            0,
+            963,
+            1689,
+            3174
+          ],
+          "reason": null,
+          "attempts": [
+            {
+              "status": "ok",
+              "seconds": 1.2253300864249468,
+              "estimated_prompt_tokens": 1233,
+              "prompt_tokens": 1233,
+              "completion_tokens": 15
+            }
+          ]
+        },
+        {
+          "text_sha256": "96bceddeebd84becb92144da178ebd5e5993eb39225370f2cf16a1856b514252",
+          "doc_ids": [
+            "4c28cf8abfc795fedc6a8c5b"
+          ],
+          "source_split": "train",
+          "old_offsets": [
+            0,
+            1875,
+            3371
+          ],
+          "old_reason": "invalid-boundary-order-or-coverage",
+          "status": "recovered",
+          "new_offsets": [
+            0,
+            1015,
+            2034,
+            3094,
+            3371
+          ],
+          "reason": null,
+          "attempts": [
+            {
+              "status": "ok",
+              "seconds": 1.207337474450469,
+              "estimated_prompt_tokens": 1169,
+              "prompt_tokens": 1169,
+              "completion_tokens": 18
+            }
+          ]
+        },
+        {
+          "text_sha256": "1c532890f42856c46414963c4d6822029f5e22b7757f6172a4846b5b13239e16",
+          "doc_ids": [
+            "2cbef4c4c18e3e8439ce8711"
+          ],
+          "source_split": "train",
+          "old_offsets": [
+            0,
+            1701,
+            2533
+          ],
+          "old_reason": "invalid-boundary-order-or-coverage",
+          "status": "recovered",
+          "new_offsets": [
+            0,
+            199,
+            1979,
+            2257,
+            2533
+          ],
+          "reason": null,
+          "attempts": [
+            {
+              "status": "ok",
+              "seconds": 1.188772290945053,
+              "estimated_prompt_tokens": 856,
+              "prompt_tokens": 856,
+              "completion_tokens": 14
+            }
+          ]
+        },
+        {
+          "text_sha256": "d7b522a197e18eb2968723821d1f6493bcc4cf314cb8e0558f227e3b94d42a2c",
+          "doc_ids": [
+            "785ef6967363b30722399f72"
+          ],
+          "source_split": "train",
+          "old_offsets": [
+            0,
+            1833,
+            2877
+          ],
+          "old_reason": "invalid-boundary-order-or-coverage",
+          "status": "fallback",
+          "new_offsets": null,
+          "reason": "invalid-boundary-order-or-coverage",
+          "attempts": [
+            {
+              "status": "invalid-boundary-order-or-coverage",
+              "seconds": 1.6037500966340303,
+              "estimated_prompt_tokens": 1114
+            },
+            {
+              "status": "invalid-boundary-order-or-coverage",
+              "seconds": 1.5497845280915499,
+              "estimated_prompt_tokens": 1114
+            },
+            {
+              "status": "invalid-boundary-order-or-coverage",
+              "seconds": 1.4494743198156357,
+              "estimated_prompt_tokens": 1114
+            }
+          ]
+        },
+        {
+          "text_sha256": "74dee0ca98a715755592fdfee1723702ba03c4b6cd9ac564c88dafd8d6ba6b6a",
+          "doc_ids": [
+            "be7cfd052dc111a7c1ce4a5e"
+          ],
+          "source_split": "test",
+          "old_offsets": [
+            0,
+            2279,
+            3086
+          ],
+          "old_reason": "invalid-boundary-order-or-coverage",
+          "status": "recovered",
+          "new_offsets": [
+            0,
+            1061,
+            1366,
+            1935,
+            2153,
+            2423,
+            2832,
+            3086
+          ],
+          "reason": null,
+          "attempts": [
+            {
+              "status": "ok",
+              "seconds": 1.89396832883358,
+              "estimated_prompt_tokens": 1052,
+              "prompt_tokens": 1052,
+              "completion_tokens": 27
+            }
+          ]
+        },
+        {
+          "text_sha256": "415e4c6be8f28fa046400fd48c6a847634bb0f50195c707866764bb7ede009f7",
+          "doc_ids": [
+            "3ea95532be413a89f3a050f8"
+          ],
+          "source_split": "test",
+          "old_offsets": [
+            0,
+            2210,
+            2701
+          ],
+          "old_reason": "invalid-boundary-order-or-coverage",
+          "status": "recovered",
+          "new_offsets": [
+            0,
+            1234,
+            2098,
+            2685,
+            2701
+          ],
+          "reason": null,
+          "attempts": [
+            {
+              "status": "ok",
+              "seconds": 1.4418147336691618,
+              "estimated_prompt_tokens": 992,
+              "prompt_tokens": 992,
+              "completion_tokens": 18
+            }
+          ]
+        },
+        {
+          "text_sha256": "e83f162aa8077fa67b52f7f3527031d4bade7852f20f7eb3f07396d543ff1e2b",
+          "doc_ids": [
+            "4648b4b001744aa153dabcec"
+          ],
+          "source_split": "test",
+          "old_offsets": [
+            0,
+            2209,
+            2368
+          ],
+          "old_reason": "invalid-boundary-order-or-coverage",
+          "status": "recovered",
+          "new_offsets": [
+            0,
+            591,
+            1766,
+            2368
+          ],
+          "reason": null,
+          "attempts": [
+            {
+              "status": "ok",
+              "seconds": 1.235318562015891,
+              "estimated_prompt_tokens": 893,
+              "prompt_tokens": 893,
+              "completion_tokens": 14
+            }
+          ]
+        },
+        {
+          "text_sha256": "970ae473fa334c68fb065087089fae0ef07569c337cece8272a77f5717ae57f4",
+          "doc_ids": [
+            "3d50079eb7c702a1f66b3a41"
+          ],
+          "source_split": "test",
+          "old_offsets": [
+            0,
+            2329,
+            2458
+          ],
+          "old_reason": "invalid-boundary-order-or-coverage",
+          "status": "fallback",
+          "new_offsets": null,
+          "reason": "invalid-boundary-order-or-coverage",
+          "attempts": [
+            {
+              "status": "invalid-boundary-order-or-coverage",
+              "seconds": 1.1605929024517536,
+              "estimated_prompt_tokens": 911
+            },
+            {
+              "status": "invalid-boundary-order-or-coverage",
+              "seconds": 0.9010680392384529,
+              "estimated_prompt_tokens": 911
+            },
+            {
+              "status": "invalid-boundary-order-or-coverage",
+              "seconds": 0.8711568489670753,
+              "estimated_prompt_tokens": 911
+            }
+          ]
+        },
+        {
+          "text_sha256": "090a10d80a81e058ab5534131112eb1d934c73c2dd149460efc7729fdb3b38ef",
+          "doc_ids": [
+            "513b87375ba52464a168d137"
+          ],
+          "source_split": "test",
+          "old_offsets": [
+            0,
+            2168,
+            2373
+          ],
+          "old_reason": "invalid-boundary-order-or-coverage",
+          "status": "recovered",
+          "new_offsets": [
+            0,
+            1197,
+            1461,
+            2002,
+            2373
+          ],
+          "reason": null,
+          "attempts": [
+            {
+              "status": "ok",
+              "seconds": 1.3965367954224348,
+              "estimated_prompt_tokens": 872,
+              "prompt_tokens": 872,
+              "completion_tokens": 18
+            }
+          ]
+        },
+        {
+          "text_sha256": "de300e3704cc77277779c8722536756df9542cbea13d741e976c6c46506aacfe",
+          "doc_ids": [
+            "11ec1a38c95de9cc7351ae60"
+          ],
+          "source_split": "test",
+          "old_offsets": [
+            0,
+            1858,
+            2547
+          ],
+          "old_reason": "invalid-boundary-order-or-coverage",
+          "status": "recovered",
+          "new_offsets": [
+            0,
+            1858,
+            2319,
+            2547
+          ],
+          "reason": null,
+          "attempts": [
+            {
+              "status": "ok",
+              "seconds": 0.8872532639652491,
+              "estimated_prompt_tokens": 1006,
+              "prompt_tokens": 1006,
+              "completion_tokens": 12
+            }
+          ]
+        },
+        {
+          "text_sha256": "02f5eb2ab10e03e25ae9f669e6d545aed6f3c9cb1f463df769605047efbd10d2",
+          "doc_ids": [
+            "b97cefea8b4a81ab43bd5e2c"
+          ],
+          "source_split": "test",
+          "old_offsets": [
+            0,
+            1696,
+            2605
+          ],
+          "old_reason": "invalid-boundary-order-or-coverage",
+          "status": "recovered",
+          "new_offsets": [
+            0,
+            1251,
+            2605
+          ],
+          "reason": null,
+          "attempts": [
+            {
+              "status": "ok",
+              "seconds": 0.8908309824764729,
+              "estimated_prompt_tokens": 1030,
+              "prompt_tokens": 1030,
+              "completion_tokens": 12
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

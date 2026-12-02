@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-01",
+  "policy": "Normalised equality plus the 56 individually reviewed revision links",
+  "source_hash": "7b328a2c35b491f8019de206154f42fc88cc2937a0093cc2de9aa833b9b1e1b8",
+  "review_sha256": "a8f670edde3f965ad7f755facfe9f2f429d919bf555fa782b232f0d6a25f1cb0",
+  "accepted_links": 221,
+  "reviewed_revision_links": 56,
+  "removed_training_records": 103,
+  "clean_partition_sizes": {"train": 2845, "validation": 316, "test": 816},
+  "train_test_families": "Exclude all training members of families that touch the supplied test set",
+  "equivalent_training": "Keep the first source filename per same-label equivalent family and quarantine all records in a conflicting-label equivalent family",
+  "training_revisions": "Keep distinct revisions in a shared fitting or validation family",
+  "test": "Preserve every supplied record and its duplicate-family identity"
+}
