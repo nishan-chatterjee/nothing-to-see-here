@@ -64,6 +64,21 @@
 !/notebooks/figures/future-work/future-work-research-roadmap.png
 !/notebooks/figures/future-work/future-work-contextual-inference.png
 !/notebooks/figures/future-work/future-work-learned-routing.png
+!/notebooks/figures/2.0-baseline-analysis/2.0-baseline-analysis-clean-error-distance.png
+!/notebooks/figures/2.2-model-comparison/2.2-model-comparison-context-forest.png
+!/notebooks/figures/2.2-model-comparison/2.2-model-comparison-length-strata.png
+!/notebooks/figures/2.2-model-comparison/2.2-model-comparison-overlap-contrast.png
+!/notebooks/figures/2.2-model-comparison/2.2-model-comparison-protocol-forest.png
+!/notebooks/figures/2.2-model-comparison/2.2-model-comparison-quality-compute.png
+!/notebooks/figures/2.2-model-comparison/2.2-model-comparison-segmentation-amortisation.png
+!/notebooks/figures/2.3-decision-policies/2.3-decision-policies-a6000-ensemble-timing.png
+!/notebooks/figures/2.3-decision-policies/2.3-decision-policies-asymmetric-cost.png
+!/notebooks/figures/2.3-decision-policies/2.3-decision-policies-classifier-increments.png
+!/notebooks/figures/2.3-decision-policies/2.3-decision-policies-cost-sensitivity.png
+!/notebooks/figures/2.3-decision-policies/2.3-decision-policies-decision-architectures.png
+!/notebooks/figures/2.3-decision-policies/2.3-decision-policies-expected-risk-example.png
+!/notebooks/figures/2.3-decision-policies/2.3-decision-policies-oof-pilot.png
+!/notebooks/figures/2.3-decision-policies/2.3-decision-policies-temperature-calibration.png
 
 # Python environments, caches, locks and secrets
 .env

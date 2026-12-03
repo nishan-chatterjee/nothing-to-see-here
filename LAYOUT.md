@@ -74,13 +74,18 @@ nothing-to-see-here/
 │   │   ├── 1.3-chunking-analysis/
 │   │   │   ├── 1.3-chunking-analysis-chunk-distributions.png
 │   │   │   └── 1.3-chunking-analysis-segmentation-examples.png
-│   │   └── 2.0-baseline-analysis/
-│   │       └── 2.0-baseline-analysis-historical-results.png
+│   │   ├── 2.0-baseline-analysis/
+│   │   ├── 2.2-model-comparison/
+│   │   ├── 2.3-decision-policies/
+│   │   └── future-work/
 │   ├── 1.0-data-transform.ipynb
 │   ├── 1.1-data-explorer.ipynb
 │   ├── 1.2-overlap-analysis.ipynb
 │   ├── 1.3-chunking-analysis.ipynb
-│   └── 2.0-baseline-analysis.ipynb
+│   ├── 2.0-baseline-analysis.ipynb
+│   ├── 2.2-model-comparison.ipynb
+│   ├── 2.3-decision-policies.ipynb
+│   └── future-work.ipynb
 ├── outputs/
 │   ├── baseline/
 │   │   ├── legacy/
@@ -110,11 +115,14 @@ nothing-to-see-here/
 │       └── proposed-git-files.tsv
 ├── scratchpad/
 │   ├── notes/
-│   │   └── 1.0-baseline-notes.md
+│   │   ├── 1.0-baseline-notes.md
+│   │   ├── 2.2-analysis-implementation.md
+│   │   └── 2.2-baseline-research-report.md
 │   └── plans/
 │       ├── 1.0-baseline-plan-v1.md
 │       ├── 1.0-baseline-plan-v2.md
-│       └── 1.0-baseline-plan-v3.md
+│       ├── 1.0-baseline-plan-v3.md
+│       └── 2.2-baseline-analysis-and-decision-policies.md
 ├── scripts/
 │   ├── sensdoc/
 │   │   ├── __init__.py
@@ -128,7 +136,10 @@ nothing-to-see-here/
 │   ├── 1.2-find-overlap.py
 │   ├── 1.3-chunking.py
 │   ├── 2.0-scoring.py
-│   └── 2.1-training-encoders.py
+│   ├── 2.1-training-encoders.py
+│   ├── 2.2-model-comparison.py
+│   ├── 2.3-decision-analysis.py
+│   └── 2.4-oof-design.py
 ├── slurm/
 │   └── 2.1-training-encoders.sh
 ├── tests/
@@ -140,3 +151,10 @@ nothing-to-see-here/
 ```
 
 The encoder launcher creates `original/` and `clean/` beneath `outputs/baseline/` when production starts. The earlier Longformer launch and its logs, ledger and manifest are under `manifest-history/`. Each smoke cohort has its own manifest, logs and outputs under `outputs/baseline-smoke/runs/`.
+
+Stage 2.2 verifies the stored runs and writes local paired and efficiency
+analyses under `outputs/baseline-analysis/`. Stage 2.3 writes its frozen
+policy, diagnostics and timing fixture under `outputs/decision-analysis/`.
+Stage 2.4's planner writes group-aware fold designs under `outputs/oof-design/`.
+These directories are local. The executed notebooks, selected PNGs and
+publication JSON give the public aggregate results.

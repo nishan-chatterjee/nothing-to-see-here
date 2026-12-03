@@ -10,6 +10,7 @@
 ## Repository organisation
 
 - Numbered research scripts contain the substantive implementation of their corresponding research stage. Reusable packages provide genuinely shared operations. Matching shell scripts explicitly orchestrate experiment execution, GPU allocation, process lifecycle and experiment combinations. Avoid thin wrappers that delegate an entire research stage or scheduling pipeline to hidden supporting modules.
+- Keep stage analyses in numbered 2.x scripts and notebooks with commented sections. Use argparse subcommands and options for reproducible verification, analysis, policy fitting, benchmarking and export. Put genuinely shared operations in `scripts/sensdoc/`.
 - Smoke tests must exercise the actual production execution path, using reduced fixtures and isolated outputs. Separate smoke-only orchestration is insufficient evidence of production readiness.
 - Store generated data and adjudication under the relevant data audit directory. Store experiment manifests and results under the corresponding output directory. Track small reviewed inputs when a reproducible experiment needs them.
 - Match the numbering and stem of Slurm launchers to the stages they orchestrate. Use an existing allocation, explicit GPU indices, job IDs, per-run logs and dry-run support. Keep the queue to one worker per selected GPU and preserve completed artifacts when resuming.

@@ -9,6 +9,17 @@ Beyond comparing individual classifiers, we want to know when to trust their pre
 
 We use the English and French business documents released by Ndiaye, Hamdi, Mokhtari and Ghamri-Doudane with *Refining Sensitive Document Classification: Introducing an Enhanced Dataset Proposal* (IEEE SMC 2024). The supplied classes describe progressively more restrictive sharing: **public**, **internal**, **confidential** and **restricted**. The paper reports Cohen’s κ of 0.498 between in-domain and out-of-domain annotators on a human-reviewed sample. Our experiments use the supplied synthetic labels. [Paper](https://doi.org/10.1109/SMC54092.2024.10831852) · [SensDoc dataset and citation](https://huggingface.co/datasets/mouhamet/sensDoc)
 
+### Research at a glance
+
+| Stage | Research question | Status |
+| --- | --- | --- |
+| 1.x | What does SensDoc measure, and how much source context fits? | [Dataset and chunking studies](#1-from-the-release-to-an-exploratory-dataset) complete |
+| 2.1 | How do individual encoders perform across context and split choices? | 96/96 production runs verified |
+| 2.2 | Which performance differences are supported, and what do they cost? | [Paired comparisons](notebooks/2.2-model-comparison.ipynb) complete |
+| 2.3 | Can calibration and complementary models reduce consequential errors? | [Exploratory policy analysis](notebooks/2.3-decision-policies.ipynb) complete |
+| 2.4 | Do learned policies transfer from genuinely held-out development predictions? | Group-aware pilot designed, awaiting approval |
+| Later | Can models explain contextual sensitivity, specialise or transfer across corpora? | [Research directions](#8-research-roadmap) planned |
+
 ## 1. From the release to an exploratory dataset
 
 [Notebook 1.0](notebooks/1.0-data-transform.ipynb) converts the release’s 3,264 training and 816 test text files into lossless JSON records. It preserves source text and line endings, verifies the round trip, and derives stable IDs from release-relative filenames. Filename metadata records the supplied class, language, generator and optional guideline flag. Only the document text goes into the classifiers or chunkers.
@@ -88,7 +99,7 @@ The English handbook gives **19 / 10 / 20** structure, semantic and Gemma chunks
 
 ![Source-position timelines for short, structured and prose fitting documents in English and French](notebooks/figures/1.3-chunking-analysis/1.3-chunking-analysis-segmentation-examples.png)
 
-All three reconstruct the source exactly. Their boundaries decide which evidence reaches an encoder together. The classifier averages chunk logits before the document-level loss, so a six-token heading has the same pooling weight as a long chunk. Whether the resulting fragmentation helps classification is a question for the production comparison.
+All three reconstruct the source exactly. Their boundaries decide which evidence reaches an encoder together. The classifier averages chunk logits before the document-level loss, so a six-token heading has the same pooling weight as a long chunk. The completed encoder comparison tests where that extra source coverage helps, using each encoder’s own truncated run as a control.
 
 ## 4. Encoder study and evaluation
 
@@ -116,7 +127,7 @@ The asymmetric cost squares the distance between label ranks and triples the cos
 
 ### Configuration selection
 
-Each protocol must finish all 48 training runs before freezing its validation-based configuration rankings. Rankings compare the three seeds along the checkpoint tracks and report the frontier that maximises macro F1 and minimises realised cost. A configuration is dominated when another matches or improves both objectives and strictly improves at least one. Test runs evaluate frozen selections. When evaluated results arrive, the notebook can show performance grids, paired differences, learning curves, confusion matrices and reliability plots. [Aggregate validation selection](outputs/publication/model-selection.json)
+Each protocol must finish all 48 training runs before freezing its validation-based configuration rankings. Rankings compare the three seeds along the checkpoint tracks and report the frontier that maximises macro F1 and minimises realised cost. A configuration is dominated when another matches or improves both objectives and strictly improves at least one. Test runs evaluate frozen selections. The verified results include paired differences, learning curves, confusion matrices and reliability plots. [Aggregate validation selection](outputs/publication/model-selection.json)
 
 ## 5. Results and reference points
 
@@ -143,7 +154,7 @@ Earlier local runs used seed 42, five epochs, an RTX A6000 and a different valid
 
 <!-- BEGIN: BASELINE RESULTS -->
 
-**Production status.** All 96 production runs are pending.
+**Production status.** 96/96 runs trained, 96/96 evaluated.
 
 Tables use the validation macro-F1 checkpoint for each seed. Scores are means with sample standard deviations across available seeds.
 
@@ -151,49 +162,89 @@ Tables use the validation macro-F1 checkpoint for each seed. Scores are means wi
 
 | Encoder | Context | Seeds | Macro F1 | QWK | Severe underclassification |
 | --- | --- | ---: | ---: | ---: | ---: |
-| BERT | `truncated` | 0/3 | — | — | — |
-| BERT | `doc-structure-chunks` | 0/3 | — | — | — |
-| BERT | `semantic-chunks` | 0/3 | — | — | — |
-| BERT | `llm-chunks` | 0/3 | — | — | — |
-| XLM-R | `truncated` | 0/3 | — | — | — |
-| XLM-R | `doc-structure-chunks` | 0/3 | — | — | — |
-| XLM-R | `semantic-chunks` | 0/3 | — | — | — |
-| XLM-R | `llm-chunks` | 0/3 | — | — | — |
-| mDeBERTa | `truncated` | 0/3 | — | — | — |
-| mDeBERTa | `doc-structure-chunks` | 0/3 | — | — | — |
-| mDeBERTa | `semantic-chunks` | 0/3 | — | — | — |
-| mDeBERTa | `llm-chunks` | 0/3 | — | — | — |
-| Longformer | `truncated` | 0/3 | — | — | — |
-| Longformer | `full-context` | 0/3 | — | — | — |
-| mmBERT | `truncated` | 0/3 | — | — | — |
-| mmBERT | `full-context` | 0/3 | — | — | — |
+| BERT | `truncated` | 3/3 | 91.03 ± 0.81% | 0.91 ± 0.01 | 1.31 ± 0.26% |
+| BERT | `doc-structure-chunks` | 3/3 | 90.32 ± 0.46% | 0.90 ± 0.02 | 1.47 ± 0.86% |
+| BERT | `semantic-chunks` | 3/3 | 92.55 ± 0.36% | 0.92 ± 0.00 | 1.27 ± 0.31% |
+| BERT | `llm-chunks` | 3/3 | 90.15 ± 1.35% | 0.90 ± 0.01 | 1.63 ± 0.58% |
+| XLM-R | `truncated` | 3/3 | 87.41 ± 1.25% | 0.90 ± 0.01 | 2.66 ± 0.28% |
+| XLM-R | `doc-structure-chunks` | 3/3 | 87.05 ± 1.49% | 0.88 ± 0.02 | 2.86 ± 0.31% |
+| XLM-R | `semantic-chunks` | 3/3 | 88.54 ± 0.14% | 0.89 ± 0.01 | 2.08 ± 0.32% |
+| XLM-R | `llm-chunks` | 3/3 | 87.49 ± 0.79% | 0.87 ± 0.01 | 3.23 ± 0.26% |
+| mDeBERTa | `truncated` | 3/3 | 86.84 ± 1.70% | 0.90 ± 0.02 | 2.08 ± 0.42% |
+| mDeBERTa | `doc-structure-chunks` | 3/3 | 85.09 ± 1.52% | 0.87 ± 0.02 | 2.61 ± 0.50% |
+| mDeBERTa | `semantic-chunks` | 3/3 | 88.64 ± 1.05% | 0.90 ± 0.02 | 1.88 ± 0.50% |
+| mDeBERTa | `llm-chunks` | 3/3 | 88.15 ± 2.37% | 0.90 ± 0.02 | 1.84 ± 0.77% |
+| Longformer | `truncated` | 3/3 | 86.96 ± 0.48% | 0.87 ± 0.01 | 2.74 ± 0.67% |
+| Longformer | `full-context` | 3/3 | 88.16 ± 0.89% | 0.89 ± 0.01 | 2.29 ± 0.14% |
+| mmBERT | `truncated` | 3/3 | 91.35 ± 0.59% | 0.92 ± 0.00 | 1.55 ± 0.72% |
+| mmBERT | `full-context` | 3/3 | 93.19 ± 1.01% | 0.94 ± 0.00 | 1.18 ± 0.51% |
 
 [Aggregate original results](outputs/publication/original-results.json)
+
+![Original protocol performance grid](notebooks/figures/2.0-baseline-analysis/2.0-baseline-analysis-original-results.png)
 
 #### Clean protocol
 
 | Encoder | Context | Seeds | Macro F1 | QWK | Severe underclassification |
 | --- | --- | ---: | ---: | ---: | ---: |
-| BERT | `truncated` | 0/3 | — | — | — |
-| BERT | `doc-structure-chunks` | 0/3 | — | — | — |
-| BERT | `semantic-chunks` | 0/3 | — | — | — |
-| BERT | `llm-chunks` | 0/3 | — | — | — |
-| XLM-R | `truncated` | 0/3 | — | — | — |
-| XLM-R | `doc-structure-chunks` | 0/3 | — | — | — |
-| XLM-R | `semantic-chunks` | 0/3 | — | — | — |
-| XLM-R | `llm-chunks` | 0/3 | — | — | — |
-| mDeBERTa | `truncated` | 0/3 | — | — | — |
-| mDeBERTa | `doc-structure-chunks` | 0/3 | — | — | — |
-| mDeBERTa | `semantic-chunks` | 0/3 | — | — | — |
-| mDeBERTa | `llm-chunks` | 0/3 | — | — | — |
-| Longformer | `truncated` | 0/3 | — | — | — |
-| Longformer | `full-context` | 0/3 | — | — | — |
-| mmBERT | `truncated` | 0/3 | — | — | — |
-| mmBERT | `full-context` | 0/3 | — | — | — |
+| BERT | `truncated` | 3/3 | 90.63 ± 1.01% | 0.92 ± 0.01 | 1.43 ± 0.07% |
+| BERT | `doc-structure-chunks` | 3/3 | 89.52 ± 0.57% | 0.89 ± 0.00 | 1.76 ± 0.43% |
+| BERT | `semantic-chunks` | 3/3 | 91.37 ± 0.82% | 0.91 ± 0.01 | 1.72 ± 0.21% |
+| BERT | `llm-chunks` | 3/3 | 89.80 ± 0.37% | 0.89 ± 0.01 | 1.51 ± 0.43% |
+| XLM-R | `truncated` | 3/3 | 85.83 ± 1.27% | 0.88 ± 0.02 | 2.66 ± 0.55% |
+| XLM-R | `doc-structure-chunks` | 3/3 | 83.83 ± 0.81% | 0.84 ± 0.02 | 3.39 ± 0.60% |
+| XLM-R | `semantic-chunks` | 3/3 | 86.17 ± 1.28% | 0.86 ± 0.00 | 2.61 ± 0.80% |
+| XLM-R | `llm-chunks` | 3/3 | 85.55 ± 1.67% | 0.85 ± 0.01 | 3.51 ± 0.43% |
+| mDeBERTa | `truncated` | 3/3 | 86.09 ± 1.63% | 0.90 ± 0.01 | 1.96 ± 0.37% |
+| mDeBERTa | `doc-structure-chunks` | 3/3 | 85.35 ± 0.88% | 0.87 ± 0.02 | 2.90 ± 0.67% |
+| mDeBERTa | `semantic-chunks` | 3/3 | 88.18 ± 0.07% | 0.90 ± 0.01 | 1.76 ± 0.26% |
+| mDeBERTa | `llm-chunks` | 3/3 | 85.61 ± 1.05% | 0.88 ± 0.02 | 2.33 ± 0.44% |
+| Longformer | `truncated` | 3/3 | 83.81 ± 1.35% | 0.84 ± 0.02 | 3.27 ± 0.55% |
+| Longformer | `full-context` | 3/3 | 86.70 ± 0.78% | 0.87 ± 0.01 | 2.70 ± 0.21% |
+| mmBERT | `truncated` | 3/3 | 91.45 ± 1.04% | 0.92 ± 0.02 | 1.63 ± 0.60% |
+| mmBERT | `full-context` | 3/3 | 91.21 ± 0.47% | 0.91 ± 0.01 | 1.76 ± 0.62% |
 
 [Aggregate clean results](outputs/publication/clean-results.json)
 
+![Clean protocol performance grid](notebooks/figures/2.0-baseline-analysis/2.0-baseline-analysis-clean-results.png)
+
+![Validation-nominated learning curves](notebooks/figures/2.0-baseline-analysis/2.0-baseline-analysis-learning-curves.png)
+
+![Confusion and calibration](notebooks/figures/2.0-baseline-analysis/2.0-baseline-analysis-confusion-and-calibration.png)
+
+![Paired original and clean differences](notebooks/figures/2.0-baseline-analysis/2.0-baseline-analysis-paired-protocol-differences.png)
+
+![Validation macro-F1 and cost Pareto frontiers](notebooks/figures/2.0-baseline-analysis/2.0-baseline-analysis-pareto-frontier.png)
+
 <!-- END: BASELINE RESULTS -->
+
+### What the completed experiments show
+
+On the leakage-controlled split, truncated mmBERT led the primary checkpoint
+track in macro F1 (0.915), while truncated BERT had the lowest mean asymmetric
+cost (0.401 per document) and semantic BERT the lowest negative log likelihood
+(0.404). None of the 11 clean context-versus-truncation comparisons survived
+multiple-comparison correction. Five of the 16 matched clean–original F1
+comparisons did, all with lower scores on clean. Decreases were larger among
+the 39 documents from previously accepted cross-split families, with wide
+intervals. The protocols also differ in fitting and validation membership.
+[Paired comparisons and compute](notebooks/2.2-model-comparison.ipynb)
+
+![Clean validation and test quality against training and inference compute](notebooks/figures/2.2-model-comparison/2.2-model-comparison-quality-compute.png)
+
+### Exploratory security-aware decisions
+
+Simple probability averaging across the first two validation-selected
+models raised test macro F1 from 0.898 to 0.923 and reduced mean cost
+from 0.501 to 0.325. Calibrated minimum-risk decisions cut severe
+underclassification further while increasing overclassification. The
+learned policies used the same development cohort as base checkpoint
+selection. We propose a group-aware out-of-fold pilot with a reserved
+assessment cohort to test whether those gains transfer.
+[Decision analysis](notebooks/2.3-decision-policies.ipynb) · [Scientific report and pilot proposal](scratchpad/notes/2.2-baseline-research-report.md)
+
+![Test performance as models are added in a fixed validation-selected order](notebooks/figures/2.3-decision-policies/2.3-decision-policies-classifier-increments.png)
+
 
 ## 6. Reproduction
 
@@ -262,15 +313,32 @@ CUDA_VISIBLE_DEVICES=0 python scripts/2.1-training-encoders.py --model bert --st
 
 After production, execute notebook 2.0 from a fresh kernel to save its outputs and PNGs, then run `python scripts/2.0-scoring.py --export-summary --update-readme`. The update touches only the marked results section. To publish a new smoke benchmark, pass its run directory to `--export-smoke --smoke-root`. [Publication and figure conventions](AGENTS.md)
 
+### Reproduce the analyses
+
+With the completed local production artifacts and the `absa` environment active, run:
+
+```bash
+python scripts/2.2-model-comparison.py analyse
+python scripts/2.3-decision-analysis.py fit
+python scripts/2.3-decision-analysis.py evaluate
+python scripts/2.4-oof-design.py --folds 3 --reserve-assessment --gpus 2
+python scripts/2.4-oof-design.py --folds 5 --reserve-assessment --gpus 2
+```
+
+The analysis notebooks retain the aggregate outputs. The OOF design commands
+write local fold plans without training models. The separate A6000 fixture
+timing uses `python scripts/2.3-decision-analysis.py benchmark --devices 2`
+inside a valid allocation with two idle GPUs.
+
 ## 7. Limitations and next questions
 
 Synthetic labels and generator-specific wording may favour shortcuts. Human disagreement in the reference paper motivates close inspection of high-cost errors. The test set has already informed the overlap and vocabulary investigation, so follow-up hypotheses would benefit from a fresh benchmark. Changing the training composition can affect the protocol comparison alongside leakage control. The asymmetric weights encode a research preference about disclosure risk and should be revisited with domain stakeholders.
 
-The production results will show whether gains in macro F1 coincide with fewer severe underclassifications, where extra context helps, and whether gains justify measured compute.
+The production results show that F1 and severe underclassification can favour different configurations. Small subgroup sizes and the use of an already inspected test set limit what we can conclude about individual error patterns and transfer.
 
 ## 8. Research roadmap
 
-We’ll use the encoder benchmark to decide which models and methods to take forward. Most follow-up experiments will start with the leakage-controlled protocol so we can compare changes against a common baseline. External datasets will give us a separate test of which findings travel.
+The leakage-controlled benchmark now grounds the next experiments. Stage 2.4 would test probability calibration and simple combinations with grouped out-of-fold predictions. We can study contextual evidence, interpretability and external transfer in parallel. Each direction answers a different question about what transfers beyond SensDoc.
 
 ![Conceptual roadmap from dataset integrity and encoder benchmarks through security-aware learning, contextual inference, interpretability, model routing, LLM adaptation and transfer](notebooks/figures/future-work/future-work-research-roadmap.png)
 
@@ -280,7 +348,7 @@ We’ll use the encoder benchmark to decide which models and methods to take for
 
 When do standard classification metrics reflect the consequences of assigning the wrong sensitivity level? We plan to compare cross-entropy with weighted, focal, ordinal and asymmetric cost-sensitive objectives. We’ll compare configurations on macro F1, probability calibration, ordinal agreement, underclassification risk and computational efficiency. The Pareto frontier can show which configurations offer different trade-offs and help us choose candidates for the next experiments.
 
-We’ll also hold trained models fixed while comparing decision rules. With probabilities calibrated on development data, we can compare ordinary argmax with minimum-risk decisions, confidence thresholds and selective abstention. This lets us measure how much a change in the decision rule contributes alongside the choice of training objective.
+Our first fixed-model experiments compare ordinary argmax and calibrated minimum-risk decisions. Next we can assess which gains transfer on held-out data, then add confidence thresholds or abstention when we can specify their review costs.
 
 ### Contextual sensitivity inference
 
@@ -324,4 +392,4 @@ The conceptual figures can be regenerated by running [the roadmap figures notebo
 
 ### Dataset attribution and redistribution
 
-SensDoc is credited to Mouhamet Latyr Ndiaye, Ahmed Hamdi, Amdjed Mokhtari and Yacine Ghamri-Doudane. The authors’ release is marked **CC BY-NC-SA 4.0**. Derived data here use lossless JSON conversion, overlap annotations, group-aware splits and segmentation. If shared, distribute the adapted dataset under the same license with attribution and these changes identified, for noncommercial use and without additional restrictions on licensed rights. Some synthetic records contain realistic contact or account details, so the proposed Git snapshot keeps text-bearing data and full overlap reports local pending their review. [Dataset source](https://huggingface.co/datasets/mouhamet/sensDoc) · [License terms](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+SensDoc is credited to Mouhamet Latyr Ndiaye, Ahmed Hamdi, Amdjed Mokhtari and Yacine Ghamri-Doudane. The authors’ release is marked **CC BY-NC-SA 4.0**. Derived data here use lossless JSON conversion, overlap annotations, group-aware splits and segmentation. If shared, distribute the adapted dataset under the same license with attribution and these changes identified, for noncommercial use and without additional restrictions on licensed rights. Some synthetic records contain realistic contact or account details, so this repository keeps text-bearing data and full overlap reports local pending their review. [Dataset source](https://huggingface.co/datasets/mouhamet/sensDoc) · [License terms](https://creativecommons.org/licenses/by-nc-sa/4.0/)
