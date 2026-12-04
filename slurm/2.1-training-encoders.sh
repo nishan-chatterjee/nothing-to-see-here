@@ -7,6 +7,8 @@ usage() {
 Usage: bash slurm/2.1-training-encoders.sh --gpus 0,1,2,3 [options]
   --protocol original|clean|both     Default: both
   --model MODEL|all --strategy STRATEGY|all
+  --suite baseline|semantic|core|full  Default: core for non-fixture runs
+  --group A|B|C|D|E [repeatable] --aggregation AGGREGATION|all
   --seed SEED | --seeds SEED,SEED     Production defaults: 1729,6174,8191
   --phase train|evaluate|all         Default: all
   --resume [--retry-failed]           Resume incomplete runs and skip verified stages
@@ -15,6 +17,7 @@ Usage: bash slurm/2.1-training-encoders.sh --gpus 0,1,2,3 [options]
   --smoke-epochs 1|2                Default: 1
   --benchmark-updates N              Original smoke steady updates, default: 12
   --manifest FILE --benchmark-summary FILE --smoke-root DIRECTORY
+  --oof FILE                        Use a frozen clean development and assessment design
 HELP
 }
 
@@ -27,7 +30,7 @@ prepare_options=()
 while (($#)); do
     case "$1" in
         -h|--help) usage; exit 0 ;;
-        --gpus|--phase|--protocol|--model|--strategy|--seed|--seeds|--manifest|--benchmark-summary|--smoke-root|--smoke-epochs|--benchmark-updates)
+        --gpus|--phase|--protocol|--model|--strategy|--seed|--seeds|--manifest|--benchmark-summary|--smoke-root|--smoke-epochs|--benchmark-updates|--suite|--group|--aggregation|--oof)
             if (($# < 2)) || [[ "$2" == --* ]]; then
                 printf 'Missing value for %s\n' "$1" >&2
                 exit 2
@@ -162,6 +165,8 @@ OPENBLAS_NUM_THREADS=1 "$PYTHON_BIN" "$entry" prepare --session "$session" "${pr
 check_stop
 read -r root < "$session/root"
 read -r manifest < "$session/manifest"
+evaluation_plan=$root/evaluation-plan.json
+if [[ -f $session/evaluation-plan ]]; then read -r evaluation_plan < "$session/evaluation-plan"; fi
 while IFS=$'\t' read -r gpu uuid; do
     gpus+=("$gpu")
     uuids[$gpu]=$uuid
@@ -192,7 +197,7 @@ build_command() {
         --model "$model" --strategy "$strategy" --protocol "$protocol" --seed "$seed"
         --epochs "$epochs" --output-root "$root" --phase "$active_phase")
     if ((resume)); then command+=(--resume); fi
-    if [[ $active_phase == evaluate ]]; then command+=(--evaluation-plan "$root/evaluation-plan.json"); fi
+    if [[ $active_phase == evaluate ]]; then command+=(--evaluation-plan "$evaluation_plan"); fi
 }
 
 ensure_gpu_free() {

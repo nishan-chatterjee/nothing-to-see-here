@@ -77,6 +77,8 @@ nothing-to-see-here/
 │   │   ├── 2.0-baseline-analysis/
 │   │   ├── 2.2-model-comparison/
 │   │   ├── 2.3-decision-policies/
+│   │   ├── 2.4-oof-policy-learning/
+│   │   ├── 2.5-chunk-aggregation-analysis/
 │   │   └── future-work/
 │   ├── 1.0-data-transform.ipynb
 │   ├── 1.1-data-explorer.ipynb
@@ -85,6 +87,8 @@ nothing-to-see-here/
 │   ├── 2.0-baseline-analysis.ipynb
 │   ├── 2.2-model-comparison.ipynb
 │   ├── 2.3-decision-policies.ipynb
+│   ├── 2.4-oof-policy-learning.ipynb
+│   ├── 2.5-chunk-aggregation-analysis.ipynb
 │   └── future-work.ipynb
 ├── outputs/
 │   ├── baseline/
@@ -107,6 +111,8 @@ nothing-to-see-here/
 │   │   ├── resume.log
 │   │   ├── smoke-verified.json
 │   │   └── training.log
+│   ├── encoder-chunk-compatibility/
+│   ├── oof-policy-learning/
 │   └── publication/
 │       ├── clean-results.json
 │       ├── content-review.tsv
@@ -117,12 +123,15 @@ nothing-to-see-here/
 │   ├── notes/
 │   │   ├── 1.0-baseline-notes.md
 │   │   ├── 2.2-analysis-implementation.md
-│   │   └── 2.2-baseline-research-report.md
+│   │   ├── 2.2-baseline-research-report.md
+│   │   ├── 2.4-adaptive-sensitivity-implementation.md
+│   │   └── 2.4-adaptive-sensitivity-research-report.md
 │   └── plans/
 │       ├── 1.0-baseline-plan-v1.md
 │       ├── 1.0-baseline-plan-v2.md
 │       ├── 1.0-baseline-plan-v3.md
-│       └── 2.2-baseline-analysis-and-decision-policies.md
+│       ├── 2.2-baseline-analysis-and-decision-policies.md
+│       └── 2.4-adaptive-sensitivity-policy-extension.md
 ├── scripts/
 │   ├── sensdoc/
 │   │   ├── __init__.py
@@ -139,11 +148,15 @@ nothing-to-see-here/
 │   ├── 2.1-training-encoders.py
 │   ├── 2.2-model-comparison.py
 │   ├── 2.3-decision-analysis.py
-│   └── 2.4-oof-design.py
+│   ├── 2.4-oof-design.py
+│   ├── 2.4-oof-policy-learning.py
+│   └── 2.5-chunk-aggregation-analysis.py
 ├── slurm/
-│   └── 2.1-training-encoders.sh
+│   ├── 2.1-training-encoders.sh
+│   └── 2.4-oof-policy-learning.sh
 ├── tests/
-│   └── test_baseline.py
+│   ├── test_baseline.py
+│   └── test_encoder_extension.py
 ├── .gitignore
 ├── AGENTS.md
 ├── LAYOUT.md

@@ -32,7 +32,12 @@ def duration(seconds):
 
 
 def worker_line(gpu, worker):
-    protocol, model, context, run = worker['relative_path'].split('/', 3)
+    parts = worker['relative_path'].split('/')
+    if parts[0] == 'folds':
+        protocol, model, context, *rest = parts[1:]
+    else:
+        protocol, model, context, *rest = parts
+    run = rest[-1]
     encoder = MODELS[model][2]
     seed = re.search(r'-seed-(\d+)-', run)
     stage = worker.get('stage', 'starting')
@@ -43,6 +48,8 @@ def worker_line(gpu, worker):
     if 'step' in worker and 'steps' in worker:
         detail += f' | batch {worker["step"]}/{worker["steps"]}'
     identity = f'{protocol.title()} / {encoder} / {CONTEXT_LABELS.get(context, context)}'
+    if len(rest) == 2:
+        identity += ' / '+rest[0].split('--')[0]
     if seed:
         identity += f' / seed {seed[1]}'
     return (
@@ -125,8 +132,10 @@ def watch(root, title, *, once, interval):
             sys.stdout.flush()
 
 
-def latest_smoke():
-    snapshots = [path for path in SMOKE.rglob('_progress.json') if path.parent.parent.name == 'runs']
+def latest(root, *, smoke=False):
+    base = list(root.glob('runs/*/_progress.json')) if smoke else [root/'_progress.json']
+    scoped = root.glob('runs/*/.catalogues/*/_progress.json' if smoke else '.catalogues/*/_progress.json')
+    snapshots = [path for path in [*base, *scoped] if path.is_file()]
     return max(snapshots, key=lambda path: path.stat().st_mtime_ns).parent if snapshots else None
 
 
@@ -140,7 +149,8 @@ def main():
     args = parser.parse_args()
     if not math.isfinite(args.interval) or args.interval <= 0:
         parser.error('--interval must be a positive finite number')
-    root = latest_smoke() if args.smoke else args.root or BASELINE
+    requested = args.root or BASELINE
+    root = latest(SMOKE, smoke=True) if args.smoke else latest(requested) or requested
     if root is None:
         parser.error('No smoke run has published progress yet')
     mode = 'Smoke' if root.resolve().is_relative_to(SMOKE) else 'Encoder baseline'

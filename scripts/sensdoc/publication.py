@@ -10,6 +10,18 @@ import tempfile
 from .data import BASELINE, LABELS, MODELS, PROTOCOLS, ROOT, SEEDS, SMOKE, file_sha, fingerprint, read_json, write_json
 from .scoring import PRIMARY_TRACK, TRACKS, summarize_seeds
 
+PLOT_ENCODER_COLORS = {
+    'bert': '#0072B2',
+    'xlmr': '#E69F00',
+    'mdeberta': '#009E73',
+    'longformer': '#D55E00',
+    'mmbert': '#CC79A7',
+}
+PLOT_CONTEXT_MARKERS = {
+    'truncated': 'o', 'doc-structure-chunks': 's', 'semantic-chunks': 'D',
+    'llm-chunks': '^', 'full-context': '*',
+}
+
 DIMENSIONS = {
     'language': ('en', 'fr'),
     'generator': ('gpt4', 'gpt4syn', 'vicuna', 'vicuna13syn'),

@@ -42,6 +42,18 @@ LAST_STATE = 'last-model.pt'
 RETENTION = 'checkpoint-retention.json'
 CODE = ('scripts/2.1-training-encoders.py', 'scripts/sensdoc/data.py', 'scripts/sensdoc/scoring.py',
         'slurm/2.1-training-encoders.sh')
+BUNDLES = {
+    'mean-logits': ('categorical-linear', 'ce', {}),
+    'smooth-evidence': ('categorical-linear', 'ce', {'beta': 4.0}),
+    'attention': ('categorical-linear', 'ce', {}),
+    'ordinal-mean': ('ordinal-monotone', 'ordinal-bce', {'probability_floor': 1e-8}),
+    'ordinal-max': ('ordinal-monotone', 'ordinal-bce', {'probability_floor': 1e-8}),
+    'hierarchical-attention': ('categorical-linear', 'ce',
+                              {'width': 128, 'heads': 4, 'layers': 1, 'dropout': .1}),
+}
+BASE_BUNDLE = 'mean-logits--categorical-linear--ce'
+GROUPS = {'baseline': 'A', 'semantic': 'ABCD', 'core': 'ABCD', 'full': 'ABCDE'}
+CHUNK_COMPATIBILITY = ROOT/'outputs/encoder-chunk-compatibility'
 
 
 def load_training_dependencies():
@@ -70,28 +82,218 @@ def timestamp():
 
 # 2. Experiment configuration and input provenance
 
-def config_for(model, context, protocol, seed):
+def config_for(model, context, protocol, seed, *, aggregation='mean-logits', family=None):
+    extension = context in STRATEGIES and (context not in CONTEXTS[model] or aggregation != 'mean-logits')
+    if (context not in CONTEXTS[model] and context not in STRATEGIES
+            or aggregation not in BUNDLES or context not in STRATEGIES and aggregation != 'mean-logits'
+            or extension and protocol != 'clean'):
+        raise ValueError(f'Unsupported encoder, context, aggregation and protocol: {model}/{context}/{aggregation}/{protocol}')
+    head, loss, params = BUNDLES[aggregation]
     if model == 'mmbert' and context == 'full-context':
         batch, checkpointing = 1, True
     elif (model == 'longformer' and context == 'full-context'
+          or model in ('longformer', 'mmbert') and context in STRATEGIES
           or model == 'mdeberta' and context in ('doc-structure-chunks', 'llm-chunks')):
         batch, checkpointing = 2, True
     elif context in STRATEGIES:
         batch, checkpointing = 4, False
     else:
         batch, checkpointing = 8, False
-    return dict(model=model, context=context, dataset_protocol=protocol, seed=seed, loss='ce',
-                max_length=context_cap(model, context), epochs=10, patience=3, min_delta=0.001,
+    config = dict(model=model, context=context, dataset_protocol=protocol, seed=seed, loss=loss,
+                max_length=512 if context in STRATEGIES else context_cap(model, context),
+                epochs=10, patience=3, min_delta=0.001,
                 batch_size=batch, gradient_accumulation_steps=8//batch,
                 gradient_checkpointing=checkpointing, learning_rate=2e-5, weight_decay=.01,
                 clip_grad_norm=1., warmup_fraction=.10, validation_fraction=.10, precision='bf16',
                 train_eval_size=128, label_order=list(LABELS), cost_matrix=COST, cost_rule='argmax',
-                aggregation='mean-logits', head_type='categorical-linear', truncation_side='right',
+                aggregation=aggregation, head_type=head, truncation_side='right',
                 checkpoint_tie_policy='earliest-strict-improvement')
+    if extension or family:
+        config.update(experiment_family=family or 'fixed-extension', aggregation_parameters=params.copy(),
+                      bundle=f'{aggregation}--{head}--{loss}')
+    return config
+
+
+def catalogue(suite):
+    """Canonical clean configuration catalogue in deterministic comparison order."""
+    for model, contexts in CONTEXTS.items():
+        for context in contexts:
+            yield 'A', model, context, 'mean-logits'
+    for group in GROUPS[suite][1:]:
+        for context in (('semantic-chunks',) if suite == 'semantic' else
+                        ('semantic-chunks', 'doc-structure-chunks', 'llm-chunks')):
+            for model in MODELS:
+                options = {'B': ('mean-logits',) if context not in CONTEXTS[model] else (),
+                           'C': ('smooth-evidence', 'attention'), 'D': ('ordinal-mean', 'ordinal-max'),
+                           'E': ('hierarchical-attention',)}[group]
+                for aggregation in options:
+                    yield group, model, context, aggregation
+
+
+def historical_catalogue(root):
+    """Resolve canonical names against the immutable historical experiment."""
+    manifest_path = root/'experiment-manifest.json'
+    manifest = read_json(manifest_path)
+    validate_manifest(manifest)
+    controls = ('experiment-manifest.json', '_manifest-status.json', 'evaluation-plan.json',
+                'validation-selection-original.json', 'validation-selection-clean.json', '_launch-summary.json')
+    links = []
+    for job in manifest['jobs']:
+        relative = Path(job['relative_path'])
+        canonical = relative.parent/BASE_BUNDLE/relative.name
+        links.append(dict(run_id=job['run_id'], historical_key=job['key'], provenance_path=relative.as_posix(),
+                          canonical_path=canonical.as_posix(), bundle=BASE_BUNDLE,
+                          effective_aggregation='single-sequence' if job['config']['context'] not in STRATEGIES
+                          else 'mean-logits'))
+    return manifest, dict(schema_version=1, controls={name: file_sha(root/name) for name in controls}, runs=links)
+
+
+def verified_historical_paths(root, mapping):
+    for entry in mapping['runs']:
+        legacy = root/entry['provenance_path']
+        canonical = root/entry['canonical_path']
+        expected_link = Path('..')/legacy.name
+        if (legacy.is_symlink() or legacy.resolve() != legacy or canonical.parent.is_symlink()
+                or not canonical.is_symlink() or Path(os.readlink(canonical)) != expected_link
+                or canonical.resolve(strict=True) != legacy or not legacy.is_dir()):
+            raise ValueError(f'Invalid historical canonical alias for {entry["run_id"]}')
+
+
+def migrate_historical(root, *, check_only):
+    """Publish validated alias entries without modifying any historical payload."""
+    root = root.resolve(strict=True)
+    history = root/'manifest-history'
+    receipt = history/'canonical-baseline-v1.json'
+    with (root/'_launcher.lock').open('a') as owner:
+        fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        manifest, mapping = historical_catalogue(root)
+        plan = read_json(root/'evaluation-plan.json')
+        _, state = ledger_at(root, manifest)
+        if any(state['runs'][job['run_id']][phase]['state'] != 'complete'
+               for job in manifest['jobs'] for phase in job['expected_stages']):
+            raise ValueError('Historical migration requires a complete production ledger')
+        existing = receipt.is_file()
+        if existing and read_json(receipt) != mapping:
+            raise ValueError('Historical migration identifiers or controls changed')
+        if check_only and not existing:
+            raise ValueError('Canonical baseline migration has not been applied')
+        for job in manifest['jobs']:
+            verify_frozen_selection(root, plan, job)
+            if not all(completed(root, job, phase, plan) for phase in job['expected_stages']):
+                raise ValueError(f'Historical artifact is incomplete: {job["run_id"]}')
+        if not existing:
+            history.mkdir(exist_ok=True)
+            archive = history/f'baseline-v2-{fingerprint(manifest)[:16]}'
+            archive.mkdir(exist_ok=True)
+            for name, checksum in mapping['controls'].items():
+                destination = archive/name
+                if destination.is_symlink():
+                    raise ValueError(f'Unsafe archive path: {name}')
+                if not destination.exists():
+                    temp = archive/f'.{name}.tmp'
+                    if temp.exists() or temp.is_symlink():
+                        raise ValueError(f'Incomplete archive copy: {temp}')
+                    shutil.copyfile(root/name, temp)
+                    os.replace(temp, destination)
+                if file_sha(destination) != checksum:
+                    raise ValueError(f'Historical archive checksum differs for {name}')
+            # Preflight the complete mapping before adding aliases.
+            for entry in mapping['runs']:
+                legacy, canonical = (root/entry[key] for key in ('provenance_path', 'canonical_path'))
+                if (legacy.resolve() != legacy or not legacy.is_dir() or canonical.parent.is_symlink()
+                        or canonical.parent.resolve() != canonical.parent
+                        or os.path.lexists(canonical) and (not canonical.is_symlink()
+                            or Path(os.readlink(canonical)) != Path('..')/legacy.name)):
+                    raise ValueError(f'Canonical path collision for {entry["run_id"]}')
+            for entry in mapping['runs']:
+                canonical = root/entry['canonical_path']
+                canonical.parent.mkdir(exist_ok=True)
+                if not canonical.is_symlink():
+                    canonical.symlink_to(Path('..')/Path(entry['provenance_path']).name, target_is_directory=True)
+            verified_historical_paths(root, mapping)
+            write_json(receipt, mapping, compact=True)
+        else:
+            verified_historical_paths(root, mapping)
+            archive = history/f'baseline-v2-{fingerprint(manifest)[:16]}'
+            if archive.is_symlink() or any((archive/name).is_symlink() or file_sha(archive/name) != checksum
+                                           for name, checksum in mapping['controls'].items()):
+                raise ValueError('Historical migration archive differs from the original controls')
+        print(f'{len(mapping["runs"])} historical runs resolve under {BASE_BUNDLE}, with original provenance.')
 
 @lru_cache(maxsize=None)
 def digest(path):
     return file_sha(path)
+
+
+def compatibility_paths(model, context, source):
+    base = CHUNK_COMPATIBILITY/model/context
+    return base/f'{source}.json', base/f'{source}-metadata.json'
+
+
+def build_chunk_compatibility():
+    """Audit long encoders, adding model-specific offsets only where needed."""
+    for name in ('longformer', 'mmbert'):
+        tokenizer = load_tokenizer(name)
+        files = tokenizer_files(model_path(name))
+        for context in STRATEGIES:
+            for source in ('train', 'test'):
+                data = model_input_path('clean', context, source)
+                chunk_path, meta_path = compatibility_paths(name, context, source)
+                signature = dict(schema_version=1, source_sha256=file_sha(data), tokenizer=files, cap=512,
+                                 boundary_policy='keep-fitting-original-spans-or-bisect-at-safe-space')
+                if meta_path.is_file():
+                    recorded = read_json(meta_path)
+                    if all(recorded[k] == v for k, v in signature.items()) and file_sha(chunk_path) == recorded['sha256']:
+                        print(f'{name} {context} {source}: verified {recorded["split_chunks"]} subdivided chunks.')
+                        continue
+                    raise ValueError(f'Compatibility evidence differs: {meta_path}')
+                documents = read_json(data)
+                spans, total, subdivisions, largest = {}, 0, 0, 0
+                for start in range(0, len(documents), 128):
+                    rows = documents[start:start+128]
+                    chunks = [c['text'] for row in rows for c in row['chunks']]
+                    ids = iter(tokenizer(chunks, truncation=False, verbose=False).input_ids)
+                    for row in rows:
+                        text = row['text']
+                        doc_id = identity(source, row['filename'], text)['doc_id']
+                        entries = []
+                        for chunk in row['chunks']:
+                            a, b = chunk['start'], chunk['end']
+                            length = len(next(ids))
+                            total += 1
+                            largest = max(largest, length)
+                            if length <= 512:
+                                entries.append([a, b, length])
+                                continue
+                            subdivisions += 1
+                            while a < b:
+                                length = len(tokenizer(text[a:b], verbose=False).input_ids)
+                                if length <= 512:
+                                    entries.append([a, b, length])
+                                    break
+                                left, right, best = a+1, b-1, a
+                                while left <= right:
+                                    middle = (left+right)//2
+                                    if len(tokenizer(text[a:middle], verbose=False).input_ids) <= 512:
+                                        best, left = middle, middle+1
+                                    else:
+                                        right = middle-1
+                                if best == a:
+                                    raise ValueError('No valid long-encoder subdivision')
+                                whitespace = text.rfind(' ', a, best)
+                                end = whitespace+1 if whitespace > a+.8*(best-a) else best
+                                length = len(tokenizer(text[a:end], verbose=False).input_ids)
+                                if length > 512:
+                                    end = best
+                                    length = len(tokenizer(text[a:end], verbose=False).input_ids)
+                                entries.append([a, end, length])
+                                a = end
+                        spans[doc_id] = entries
+                write_json(chunk_path, spans, compact=True)
+                write_json(meta_path, {**signature, 'sha256': file_sha(chunk_path),
+                                       'documents': len(spans), 'original_chunks': total,
+                                       'largest_original_chunk': largest, 'split_chunks': subdivisions}, compact=True)
+                print(f'{name} {context} {source}: {subdivisions}/{total} chunks subdivided (max {largest}).', flush=True)
 
 
 def input_identity(config, *, include_test=True, data=DATA, resolved_model=None):
@@ -100,8 +302,8 @@ def input_identity(config, *, include_test=True, data=DATA, resolved_model=None)
     identity = {'split_sha256': digest(directory / 'split-manifest.json')}
     if context in STRATEGIES:
         chunk = read_json(directory/'chunking-manifest.json')['strategies'][context]
-        expected_tokenizer = chunk['config']['tokenizers'][config['model']]
-        if tokenizer_files(model_path(config['model'])) != expected_tokenizer:
+        expected_tokenizer = chunk['config']['tokenizers'].get(config['model'])
+        if expected_tokenizer and tokenizer_files(model_path(config['model'])) != expected_tokenizer:
             raise ValueError('Chunk budget tokenizer differs from the current local model')
         identity['chunk_config_sha256'] = chunk['config_sha256']
         if 'fallback_repair_sha256' in chunk:
@@ -112,6 +314,14 @@ def input_identity(config, *, include_test=True, data=DATA, resolved_model=None)
             identity[f'{split}_sha256'] = chunk['splits'][split]['sha256']
             if digest(path) != identity[f'{split}_sha256']:
                 raise ValueError(f'Chunk output SHA-256 differs from manifest: {path}')
+            if expected_tokenizer is None:
+                spans, metadata = compatibility_paths(config['model'], context, split)
+                receipt = read_json(metadata)
+                if (receipt['source_sha256'] != identity[f'{split}_sha256']
+                        or receipt['tokenizer'] != tokenizer_files(model_path(config['model']))
+                        or receipt['cap'] != 512 or receipt['sha256'] != digest(spans)):
+                    raise ValueError('Long-encoder chunk compatibility evidence differs')
+                identity[f'{split}_chunk_compatibility_sha256'] = digest(metadata)
         else:
             identity[f'{split}_sha256'] = digest(path)
     identity['model'] = resolved_model or checkpoint_identity(model_path(config['model']))
@@ -152,6 +362,17 @@ def source_partition(config, run_identity, source):
         manifest['partition_ids']['train'] + manifest['partition_ids']['validation'])
     if set(expected) != set(by_id) or len(expected) != len(by_id):
         raise ValueError('Input membership differs from frozen split')
+    if f'{source}_chunk_compatibility_sha256' in run_identity:
+        spans_path, metadata = compatibility_paths(config['model'], context, source)
+        receipt = read_json(metadata)
+        spans = read_json(spans_path)
+        if (file_sha(metadata) != run_identity[f'{source}_chunk_compatibility_sha256']
+                or file_sha(spans_path) != receipt['sha256'] or spans.keys() != by_id.keys()):
+            raise ValueError('Compatibility spans do not match frozen source membership')
+        for doc_id, row in by_id.items():
+            row['chunks'] = [dict(index=i, start=a, end=b, text=row['text'][a:b],
+                                  token_counts={config['model']: n})
+                             for i, (a, b, n) in enumerate(spans[doc_id])]
     return manifest, by_id
 
 
@@ -175,6 +396,8 @@ def training_partitions(config, run_identity):
     return fit, val
 
 def sample(rows, n, seed):
+    import numpy as np
+
     if n >= len(rows):
         return rows
     # Include the longest examples and distribute the remainder across length
@@ -380,22 +603,138 @@ def load_model(name):
                 raise ValueError('Missing pretrained global projection')
     return model
 
-# 6. Document forward pass, mean-logit aggregation and inference
+# 6. Document heads, masked aggregation and inference
 
 def mean_logits(logits, indices, counts):
     sums = logits.new_zeros((len(counts), logits.shape[-1])).index_add(0, indices, logits.float())
     return sums / counts.unsqueeze(-1)
 
 
-def forward(model, batch, dtype, *, retain_chunks=False):
+def padded_chunks(values, indices, counts):
+    starts = counts.cumsum(0) - counts
+    position = torch.arange(len(indices), device=indices.device) - starts[indices]
+    width = int(counts.max())
+    mask = torch.arange(width, device=indices.device)[None, :] < counts[:, None]
+    return values.new_zeros((len(counts), width, values.shape[-1])).index_put((indices, position), values), mask
+
+
+def smooth_evidence(logits, indices, counts, beta):
+    evidence, mask = padded_chunks(F.log_softmax(logits.float(), dim=-1), indices, counts)
+    pooled = (torch.logsumexp((beta*evidence).masked_fill(~mask[:, :, None], -torch.inf), dim=1)
+              - counts.float().log()[:, None])/beta
+    return F.log_softmax(pooled, dim=-1)
+
+
+def ordinal_classes(cumulative, floor):
+    return torch.cat((1-cumulative[:, :1], cumulative[:, :-1]-cumulative[:, 1:],
+                      cumulative[:, -1:]), dim=-1).clamp_min(floor)
+
+
+def configure_head(model, config):
+    aggregation = config['aggregation']
+    if aggregation == 'mean-logits':
+        return model
+    model.document_aggregation = aggregation
+    model.document_parameters = config['aggregation_parameters']
+    if aggregation == 'smooth-evidence':
+        return model
+    width = getattr(model.classifier, 'in_features', model.config.hidden_size)
+    if aggregation == 'attention':
+        model.chunk_gate = torch.nn.Linear(width, 1)
+    elif aggregation.startswith('ordinal-'):
+        model.ordinal_score = torch.nn.Linear(width, 1)
+        model.ordinal_increments = torch.nn.Parameter(torch.zeros(2))
+        model.classifier.requires_grad_(False)
+    else:
+        params = model.document_parameters
+        width_out = params['width']
+        model.chunk_projection = torch.nn.Linear(width, width_out)
+        layer = torch.nn.TransformerEncoderLayer(width_out, params['heads'], 2*width_out,
+                                                dropout=params['dropout'], batch_first=True, norm_first=True)
+        model.cross_chunk = torch.nn.TransformerEncoder(layer, params['layers'], enable_nested_tensor=False)
+        model.document_classifier = torch.nn.Linear(width_out, len(LABELS))
+        model.classifier.requires_grad_(False)
+    return model
+
+
+def hidden_at_classifier(model, inputs, dtype):
+    features = []
+
+    def collect(_module, args):
+        x = args[0]
+        features.append(x[:, 0] if x.ndim == 3 else x)
+
+    handle = model.classifier.register_forward_pre_hook(collect)
+    try:
+        with torch.autocast('cuda', dtype=dtype, enabled=dtype is not None):
+            logits = model(**inputs).logits
+    finally:
+        handle.remove()
+    if len(features) != 1 or features[0].ndim != 2:
+        raise ValueError('Expected exactly one pooled representation per chunk')
+    return logits.float(), features[0].float()
+
+
+def pool_learned(model, raw, hidden, indices, counts):
+    kind = model.document_aggregation
+    aux = {}
+    if kind == 'attention':
+        gate, mask = padded_chunks(model.chunk_gate(hidden), indices, counts)
+        weights = gate.squeeze(-1).masked_fill(~mask, -torch.inf).softmax(dim=1)[mask]
+        pooled = mean_logits(raw*weights[:, None], indices, torch.ones_like(counts))
+        aux['attention_weight'] = weights
+    elif kind.startswith('ordinal-'):
+        increments = F.softplus(model.ordinal_increments)
+        thresholds = torch.cat((increments.new_zeros(1), increments.cumsum(0)))
+        thresholds = thresholds - thresholds.mean()
+        chunk_q = (model.ordinal_score(hidden) - thresholds).sigmoid()
+        if kind == 'ordinal-mean':
+            q = mean_logits(chunk_q, indices, counts)
+        else:
+            values, mask = padded_chunks(chunk_q, indices, counts)
+            q = values.masked_fill(~mask[:, :, None], 0).amax(dim=1)
+        floor = model.document_parameters['probability_floor']
+        pooled = ordinal_classes(q, floor).log()
+        raw = ordinal_classes(chunk_q, floor).log()
+        aux.update(ordinal_cumulative=q, chunk_ordinal_cumulative=chunk_q)
+    else:
+        independent = model.chunk_projection(hidden)
+        padded, mask = padded_chunks(independent, indices, counts)
+        pos = torch.arange(padded.shape[1], device=padded.device, dtype=torch.float32)
+        freq = torch.exp(-math.log(10000)*torch.arange(0, padded.shape[2], 2, device=padded.device)/padded.shape[2])
+        phase = pos[:, None]*freq[None, :]
+        order = torch.stack((phase.sin(), phase.cos()), dim=-1).flatten(1)
+        contextual = model.cross_chunk(padded+order, src_key_padding_mask=~mask)
+        pooled = model.document_classifier(contextual.masked_fill(~mask[:, :, None], 0).sum(1)/counts[:, None])
+        raw = model.document_classifier(independent)
+    return pooled, raw, aux
+
+
+def forward(model, batch, dtype, *, retain_chunks=False, auxiliary=False):
     inputs, indices, counts, labels, tokens = batch
     inputs = {k: v.to('cuda', non_blocking=True) for k, v in inputs.items()}
-    with torch.autocast('cuda', dtype=dtype, enabled=dtype is not None):
-        chunk_logits = model(**inputs).logits
-    raw = chunk_logits.float()
-    logits = mean_logits(raw, indices.cuda(non_blocking=True), counts.cuda(non_blocking=True))
+    indices, counts = (t.cuda(non_blocking=True) for t in (indices, counts))
+    aggregation = getattr(model, 'document_aggregation', 'mean-logits')
+    aux = {}
+    if aggregation in ('mean-logits', 'smooth-evidence'):
+        with torch.autocast('cuda', dtype=dtype, enabled=dtype is not None):
+            raw = model(**inputs).logits.float()
+        logits = mean_logits(raw, indices, counts) if aggregation == 'mean-logits' else smooth_evidence(
+            raw, indices, counts, model.document_parameters['beta'])
+    else:
+        raw, hidden = hidden_at_classifier(model, inputs, dtype)
+        logits, raw, aux = pool_learned(model, raw, hidden, indices, counts)
     result = logits, labels.cuda(non_blocking=True), tokens
-    return (*result, raw) if retain_chunks else result
+    return (*result, *((raw,) if retain_chunks else ()), *((aux,) if auxiliary else ()))
+
+
+def document_loss(logits, labels, aux):
+    if 'ordinal_cumulative' not in aux:
+        return F.cross_entropy(logits, labels, reduction='sum')
+    q = aux['ordinal_cumulative']
+    cutoffs = torch.arange(1, len(LABELS), device=q.device)
+    targets = (labels[:, None] >= cutoffs).float()
+    return F.binary_cross_entropy(q, targets, reduction='sum')/len(cutoffs)
 
 
 def loader(dataset, batch_size, collator, seed=None):
@@ -408,16 +747,18 @@ def evaluate(model, dataset, batch, collator, dtype, role, *, strata=True, colle
     model.eval()
     torch.cuda.synchronize()
     start = time.monotonic()
-    outputs, truth, batches, chunk_logits = [], [], [], []
+    outputs, truth, batches, chunk_logits, auxiliary = [], [], [], [], {}
     chunks = collect and 'chunks' in dataset.rows[0]
     with torch.inference_mode():
         for index, item in enumerate(loader(dataset, batch, collator)):
             batch_start = time.monotonic()
-            logits, labels, tokens, *raw = forward(model, item, dtype, retain_chunks=chunks)
+            logits, labels, tokens, *extra = forward(model, item, dtype, retain_chunks=chunks, auxiliary=True)
             outputs.append(logits.cpu())
             truth.append(labels.cpu())
             if chunks:
-                chunk_logits.extend(raw[0].cpu().tolist())
+                chunk_logits.extend(extra[0].cpu().tolist())
+            for name, value in extra[-1].items():
+                auxiliary.setdefault(name, []).extend(value.cpu().tolist())
             batches.append({'index': index, 'documents': len(labels), 'sequences': len(item[1]),
                             'processed_encoder_tokens': tokens, 'padded_token_slots': item[0]['input_ids'].numel(),
                             'seconds': time.monotonic() - batch_start})
@@ -431,15 +772,21 @@ def evaluate(model, dataset, batch, collator, dtype, role, *, strata=True, colle
     if collect:
         batch_indices = (item['index'] for item in batches for _ in range(item['documents']))
         offset = 0
-        for raw, meta, y_i, z_i, p_i, batch_i in zip(
-                dataset.rows, dataset.metadata, y, logits.tolist(), p.tolist(), batch_indices):
+        for doc, (raw, meta, y_i, z_i, p_i, batch_i) in enumerate(zip(
+                dataset.rows, dataset.metadata, y, logits.tolist(), p.tolist(), batch_indices)):
             prediction = dict(meta, role=role, batch_index=batch_i, true_label_id=int(y_i),
                               predicted_label=LABELS[int(np.argmax(z_i))], logits=z_i, probabilities=p_i)
+            if 'ordinal_cumulative' in auxiliary:
+                prediction['ordinal_cumulative_probabilities'] = auxiliary['ordinal_cumulative'][doc]
             if chunks:
                 prediction['chunk_predictions'] = [
                     {'index': chunk['index'], 'source_characters': [chunk['start'], chunk['end']],
                      'encoder_tokens': chunk['token_counts'][dataset.model_name],
-                     'logits': chunk_logits[offset + i]}
+                     'logits': chunk_logits[offset + i],
+                     **({'attention_weight': auxiliary['attention_weight'][offset+i]}
+                        if 'attention_weight' in auxiliary else {}),
+                     **({'ordinal_cumulative_probabilities': auxiliary['chunk_ordinal_cumulative'][offset+i]}
+                        if 'chunk_ordinal_cumulative' in auxiliary else {})}
                     for i, chunk in enumerate(raw['chunks'])
                 ]
                 offset += len(raw['chunks'])
@@ -679,7 +1026,7 @@ def train(model, job, out, datasets, collator, dtype, smoke, benchmark, resume, 
             verified_prediction(out / name, entry['validation_predictions'],
                                 ids=[row['doc_id'] for row in val.rows],
                                 role='validation', key=job['key'], epoch=entry['epoch'])
-    if smoke:
+    if smoke and c['aggregation'] == 'mean-logits':
         smoke_forward_equivalence(model, fit, collator, dtype)
     stop = 'epoch-limit'
     for epoch in range(start_epoch, c['epochs'] + 1):
@@ -696,10 +1043,10 @@ def train(model, job, out, datasets, collator, dtype, smoke, benchmark, resume, 
         gradient_norm = None
         global_gradient_norm = None
         for step, item in enumerate(train_batches, 1):
-            logits, labels, visible = forward(model, item, dtype)
-            loss = F.cross_entropy(logits, labels, reduction='sum')
+            logits, labels, visible, aux = forward(model, item, dtype, auxiliary=True)
+            loss = document_loss(logits, labels, aux)
             if not torch.isfinite(loss):
-                raise FloatingPointError('Nonfinite document CE')
+                raise FloatingPointError('Nonfinite document objective')
             scaler.scale(loss).backward()
             n = len(labels)
             objective += float(loss.detach())
@@ -821,8 +1168,10 @@ def frozen_evaluate(model, job, out, test, collator, dtype, start, plan):
     if not expected or expected['key'] != job['key'] or expected['index_sha256'] != file_sha(out/'checkpoint-index.json'):
         raise ValueError('Checkpoint selection differs from the frozen evaluation plan')
     fixture = 'smoke_fixture' in job['config']
-    role = 'fixture-evaluation' if fixture else 'test'
-    previous, results = {}, {}
+    default_role = 'fixture-evaluation' if fixture else 'test'
+    cohorts = test if isinstance(test, dict) else {default_role: test}
+    primary_role = next(iter(cohorts))
+    previous, results = {}, {role: {} for role in cohorts}
     for criterion, item in index['criteria'].items():
         epoch, path = item['epoch'], out / item['path']
         write_json(out/'current-progress.json', dict(stage='evaluate', criterion=criterion, epoch=epoch,
@@ -835,23 +1184,31 @@ def frozen_evaluate(model, job, out, test, collator, dtype, start, plan):
             loaded, seconds = verify_checkpoint(model, path, job)
             if loaded['epoch'] != epoch:
                 raise AssertionError('Checkpoint epoch differs from frozen index')
-            metrics, rows, batches = evaluate(model, test, job['config']['batch_size'], collator, dtype, role)
-            prediction_path = out/f'test-predictions-epoch-{epoch}.json'
-            result = save_predictions(prediction_path, job, rows, batches, role=role, epoch=epoch,
-                                      checkpoint_sha256=item['weights_sha256'], fixture=fixture)
-            previous[epoch] = dict(epoch=epoch, metrics=metrics, reload_seconds=seconds, verify_seconds=verify_seconds,
-                                   checkpoint_sha256=item['weights_sha256'], predictions=result['file'],
-                                   predictions_sha256=result['sha256'], predictions_bytes=result['bytes'])
-        results[criterion] = previous[epoch]
-    report = dict(schema_version=2, key=job['key'], results=results, primary='macro-f1', fixture=fixture,
-                  evaluation_plan_key=evaluation_identity(plan, job), coverage=usage(test), start_utc=start[0], end_utc=timestamp(),
+            previous[epoch] = {}
+            for role, dataset in cohorts.items():
+                metrics, rows, batches = evaluate(model, dataset, job['config']['batch_size'], collator, dtype, role)
+                stem = 'test' if role == default_role else role
+                prediction_path = out/f'{stem}-predictions-epoch-{epoch}.json'
+                result = save_predictions(prediction_path, job, rows, batches, role=role, epoch=epoch,
+                                          checkpoint_sha256=item['weights_sha256'], fixture=fixture)
+                previous[epoch][role] = dict(epoch=epoch, metrics=metrics, reload_seconds=seconds, verify_seconds=verify_seconds,
+                                             checkpoint_sha256=item['weights_sha256'], predictions=result['file'],
+                                             predictions_sha256=result['sha256'], predictions_bytes=result['bytes'])
+        for role in cohorts:
+            results[role][criterion] = previous[epoch][role]
+    oof = 'partition' in job['config']
+    report = dict(schema_version=3 if oof else 2, key=job['key'], results=results[primary_role], primary='macro-f1',
+                  fixture=fixture, evaluation_plan_key=evaluation_identity(plan, job), coverage=usage(cohorts[primary_role]),
+                  start_utc=start[0], end_utc=timestamp(),
                   duration_seconds=time.monotonic()-start[1], peak_gpu_allocated_bytes=torch.cuda.max_memory_allocated(),
                   completed=True)
+    if oof:
+        report['prediction_roles'] = {role: {'results': results[role], 'coverage': usage(dataset)}
+                                      for role, dataset in cohorts.items()}
+        report['primary_role'] = primary_role
     write_json(out/'test-report.json', report)
     return report
 
-
-@contextmanager
 
 def verify_weight_links(out, index, removable=()):
     for item in index['criteria'].values():
@@ -1012,7 +1369,7 @@ def preflight(root, jobs, gpus, summary, phases, *, fixture=False):
         context_key = c['dataset_protocol'], c['model'], c['context']
         if context_key not in seen:
             observed = input_identity(c, include_test=False)
-            if {k: v for k, v in job['identity'].items() if k != 'test_sha256'} != observed:
+            if any(job['identity'].get(k) != v for k, v in observed.items()):
                 raise ValueError(f'Dataset/model/code fingerprint differs: {job["relative_path"]}')
             if summary is not None:
                 benchmark_inputs = summary['training_inputs'].get('/'.join(context_key))
@@ -1336,7 +1693,9 @@ def worker_arguments(parser):
     parser.add_argument('--phase', choices=('train', 'evaluate'), default='train')
     parser.add_argument('--evaluation-plan', type=Path)
     parser.add_argument('--seed', type=int, choices=SEEDS)
-    parser.add_argument('--loss', choices=('ce',), default='ce')
+    parser.add_argument('--aggregation', choices=BUNDLES)
+    parser.add_argument('--head', dest='head_type', choices=('categorical-linear', 'ordinal-monotone'))
+    parser.add_argument('--loss', choices=('ce', 'ordinal-bce'))
     parser.add_argument('--epochs', type=int)
     parser.add_argument('--patience', type=int)
     parser.add_argument('--batch-size', type=int)
@@ -1364,15 +1723,17 @@ def worker_job(args):
         if job is None:
             raise ValueError(f'Unknown run ID: {args.run_id}')
         c = job['config']
-        for field in ('model', 'context', 'dataset_protocol', 'seed', *overrides):
+        for field in ('model', 'context', 'dataset_protocol', 'seed', 'aggregation', 'head_type', 'loss', *overrides):
             value = getattr(args, field)
             if value is not None and value != c[field]:
                 raise ValueError(f'{field} differs from the frozen manifest row')
         root = args.manifest.resolve().parent
         if args.output_root and args.output_root.resolve() != root:
             raise ValueError('A manifest-bound worker writes alongside its manifest')
-        if args.evaluation_plan and args.evaluation_plan.resolve() != root/'evaluation-plan.json':
+        if args.evaluation_plan and args.evaluation_plan.resolve() != control_directory(root, manifest)/'evaluation-plan.json':
             raise ValueError('The evaluation plan must belong to this manifest’s output root')
+        if historical_job(job, manifest):
+            raise RuntimeError('Historical jobs are read-only and can only be verified or skipped')
         actual = input_identity(c, include_test=False)
         if any(job['identity'].get(k) != v for k, v in actual.items()):
             raise ValueError('Current dataset/model/code differs from manifest')
@@ -1380,12 +1741,15 @@ def worker_job(args):
 
     if args.model is None:
         raise ValueError('Choose --model or a frozen manifest row')
-    c = config_for(args.model, args.context or 'truncated', args.dataset_protocol or 'clean', args.seed or SEEDS[0])
+    c = config_for(args.model, args.context or 'truncated', args.dataset_protocol or 'clean', args.seed or SEEDS[0],
+                   aggregation=args.aggregation or 'mean-logits')
+    if any(getattr(args, field) not in (None, c[field]) for field in ('head_type', 'loss')):
+        raise ValueError('Head and loss must match the declared aggregation bundle')
     for key in overrides:
         value = getattr(args, key)
         if value is not None:
             c[key] = value
-    if c['max_length'] != context_cap(c['model'], c['context']):
+    if c['max_length'] != (512 if c['context'] in STRATEGIES else context_cap(c['model'], c['context'])):
         raise ValueError('Context token cap is frozen')
     if min(c['epochs'], c['patience'], c['batch_size'], c['gradient_accumulation_steps']) < 1:
         raise ValueError('Expected positive epoch, patience and batch settings')
@@ -1399,6 +1763,8 @@ def worker(args):
     start = timestamp(), time.monotonic()
     job, root = worker_job(args)
     c = job['config']
+    roles = (open_manifest(args.manifest)['partition_design'][c['partition']]
+             if 'partition' in c else None)
     fixture = c.get('smoke_fixture')
     if args.dry_run:
         print(json.dumps({'job': job, 'output_root': str(root), 'phase': args.phase, 'resume': args.resume}, indent=2))
@@ -1454,8 +1820,12 @@ def worker(args):
         tokenizer = load_tokenizer(c['model'])
         ref = tokenizer if c['model'] == 'bert' else load_tokenizer('bert')
         if args.phase == 'train':
-            fit, val = training_partitions(c, job['identity'])
-            if fixture:
+            if roles is None:
+                fit, val = training_partitions(c, job['identity'])
+            else:
+                _, by_id = source_partition(c, job['identity'], 'train')
+                fit, val = ([by_id[i] for i in roles[role]] for role in ('fit', 'checkpoint_validation'))
+            if fixture and roles is None:
                 fit, val, _ = fixture_partitions(c, fit, val)
             train_eval = sample(fit, 32 if fixture else c['train_eval_size'], 42)
             datasets = tuple(EncodedDataset(rows, tokenizer, ref, c) for rows in (fit, val, train_eval))
@@ -1467,15 +1837,31 @@ def worker(args):
             if intended is None or intended['key'] != job['key'] or intended['index_sha256'] != file_sha(out/'checkpoint-index.json'):
                 raise ValueError('Test access requires a matching frozen checkpoint index')
             verify_evaluation_freeze(root, plan, job, args.manifest)
-            if fixture:
+            if plan['schema_version'] == 3:
+                marker = out/'frozen-evaluation.json'
+                local = {key: plan[key] for key in ('schema_version', 'primary', 'tracks')}
+                local['runs'] = {job['run_id']: intended}
+                if marker.is_file() and read_json(marker) != local:
+                    raise ValueError('Run evaluation checkpoint provenance changed')
+                if not marker.is_file():
+                    write_json(marker, local)
+            if roles is not None:
+                test = {}
+                for role in roles:
+                    if role in ('fit', 'checkpoint_validation'):
+                        continue
+                    _, by_id = source_partition(c, job['identity'], 'test' if role == 'test-transfer' else 'train')
+                    test[role] = EncodedDataset([by_id[i] for i in roles[role]], tokenizer, ref, c)
+            elif fixture:
                 fit, val = training_partitions(c, job['identity'])
                 _, _, evaluation_rows = fixture_partitions(c, fit, val)
             else:
                 split, by_id = source_partition(c, job['identity'], 'test')
                 evaluation_rows = [by_id[i] for i in split['partition_ids']['test']]
-            test = EncodedDataset(evaluation_rows, tokenizer, ref, c)
+            if roles is None:
+                test = EncodedDataset(evaluation_rows, tokenizer, ref, c)
         LOG.info('loading local model %s on %s', c['model'], torch.cuda.get_device_name())
-        model = load_model(c['model']).cuda()
+        model = configure_head(load_model(c['model']), c).cuda()
         if c['gradient_checkpointing']:
             if not model.supports_gradient_checkpointing:
                 raise ValueError(f'{c["model"]} does not support requested gradient checkpointing')
@@ -1507,7 +1893,196 @@ def config_key(config):
     return tuple(config[key] for key in ('dataset_protocol', 'model', 'context', 'seed'))
 
 
+def historical_job(job, manifest):
+    return manifest['schema_version'] == 3 and 'experiment_family' not in job['config']
+
+
+def control_directory(root, manifest):
+    return root/'.catalogues'/fingerprint(manifest) if manifest['schema_version'] == 3 else root
+
+
+def catalogue_options_match(group, cfg, args):
+    return (matches(cfg, args, tuple(comma_indices(args.seeds, SEEDS)) if args.seeds else SEEDS)
+            and (not args.group or group in args.group)
+            and args.aggregation in ('all', cfg['aggregation']))
+
+
+def fixed_catalogue(args, *, fixture=False):
+    """Generate an exact selected manifest without superseding baseline science."""
+    jobs, history = [], None
+    if not fixture:
+        history, mapping = historical_catalogue(BASELINE)
+        if read_json(BASELINE/'manifest-history/canonical-baseline-v1.json') != mapping:
+            raise ValueError('Apply and verify the historical migration before launching a cumulative suite')
+        verified_historical_paths(BASELINE, mapping)
+        jobs.extend(job for job in history['jobs'] if catalogue_options_match('A', job['config'], args))
+    for group, model, context, aggregation in catalogue(args.suite):
+        if group == 'A' and not fixture:
+            continue
+        protocols = PROTOCOLS if group == 'A' else ('clean',)
+        for protocol in protocols:
+            for seed in ((SEEDS[0],) if fixture else SEEDS):
+                cfg = config_for(model, context, protocol, seed, aggregation=aggregation,
+                                 family='fixed-fixture' if fixture else 'fixed-extension')
+                if not catalogue_options_match(group, cfg, args):
+                    continue
+                known = input_identity(cfg, include_test=not fixture)
+                if fixture:
+                    cfg = fixture_config(cfg, *training_partitions(cfg, known),
+                                         args.benchmark_updates, args.smoke_epochs)
+                jobs.append(job_for(cfg, known))
+    return dict(schema_version=3, experiment_family='fixed-fixture' if fixture else 'fixed-cumulative',
+                fixture=fixture, checkpoint_retention=RETENTION_POLICY, suite=args.suite,
+                historical_manifest_sha256=fingerprint(history) if history else None, jobs=jobs)
+
+
+def require_fixed_catalogue(suite):
+    """Prove the declared prerequisite without consulting fixed-split scores."""
+    selector = argparse.Namespace(suite=suite, protocol='both', model='all', strategy='all',
+                                  aggregation='all', seeds=None, group=None)
+    expected = fixed_catalogue(selector)
+    required = {job['run_id']: job['key'] for job in expected['jobs']}
+    if suite == 'baseline':
+        probes = [read_json(DEFAULT_MANIFEST)]
+    else:
+        probes = [read_json(path) for path in BASELINE.glob('encoder-catalogue-*.json')]
+    for candidate in probes:
+        found = {job['run_id']: job['key'] for job in candidate['jobs']}
+        if any(found.get(key) != value for key, value in required.items()):
+            continue
+        _, ledger = ledger_at(BASELINE, candidate)
+        if all(all(ledger['runs'][run_id][phase]['state'] == 'complete' for phase in ('train', 'evaluate'))
+               for run_id in required):
+            return len(required)
+    raise RuntimeError(f'Complete the fixed {suite} suite before the OOF stage ({len(required)} required runs).')
+
+
+def verify_oof_roles(design, *, fixture):
+    source = read_json(DATA/'clean/split-manifest.json')
+    expected_parts = ('fold-0', 'fold-1', 'fold-2', 'refit')
+    if set(design) != set(expected_parts):
+        raise ValueError('Three outer folds and one assessment refit are required')
+    supplied_test = set(source['partition_ids']['test'])
+    development = set(source['partition_ids']['train']+source['partition_ids']['validation'])
+    family = {doc_id: row['group_id'] for doc_id, row in source['documents'].items()}
+    assess = set(design['refit']['assessment'])
+    oof = [doc_id for part in expected_parts[:-1] for doc_id in design[part]['oof']]
+    dev = set(oof)
+    if (len(dev) != len(oof) or (dev | assess) - development or dev & assess
+            or {family[i] for i in dev} & {family[i] for i in assess | supplied_test}
+            or {family[i] for i in assess} & {family[i] for i in supplied_test}):
+        raise ValueError('OOF coverage or held-out group separation differs')
+    if not fixture and (len(dev) != 2528 or len(assess) != 633 or dev | assess != development):
+        raise ValueError('The approved exact OOF and assessment sizes are required')
+    for part in expected_parts:
+        roles = design[part]
+        prediction = {'oof'} if part != 'refit' else {'assessment'} if fixture else {'assessment', 'test-transfer'}
+        if set(roles) != {'fit', 'checkpoint_validation'} | prediction:
+            raise ValueError('Unexpected prediction role')
+        groups = [{family[i] for i in ids} for ids in roles.values()]
+        expected = (development - assess if fixture else dev) - set(roles.get('oof', ()))
+        fit, checkpoint = set(roles['fit']), set(roles['checkpoint_validation'])
+        if (len(set.union(*groups)) != sum(map(len, groups)) or (fit | checkpoint) - expected
+                or not fixture and fit | checkpoint != expected or
+                any(not ids or len(ids) != len(set(ids)) for ids in roles.values())):
+            raise ValueError(f'Fitting, checkpoint validation and held-out families overlap or are incomplete in {part}')
+        if part == 'refit' and not fixture and set(roles['test-transfer']) != supplied_test:
+            raise ValueError('Refit must predict the supplied test set')
+
+
+def oof_catalogue(args):
+    path = args.oof
+    design = read_json(path)
+    if (args.protocol != 'clean' or args.seeds and args.seeds != str(SEEDS[0])
+            or design['schema_version'] != 2 or design['seed'] != SEEDS[0]
+            or design['historical_split_sha256'] != file_sha(DATA/'clean/split-manifest.json')):
+        raise ValueError('OOF requires the frozen clean design, protocol clean and one fixed seed')
+    frozen = design['roles']
+    verify_oof_roles(frozen, fixture=False)
+    if args.smoke:
+        source = read_json(DATA/'clean/split-manifest.json')
+        docs = source['documents']
+        def reduced(ids, n):
+            return [doc_id for label in LABELS for doc_id in [i for i in ids if docs[i]['label'] == label][:n]]
+        # Reduce each independently audited role. Fixture fits still exclude the full held-out fold.
+        predict = {f'fold-{i}': reduced(frozen[f'fold-{i}']['oof'], 4) for i in range(3)}
+        frozen = {part: {
+            'fit': reduced(frozen[part]['fit'], 4),
+            'checkpoint_validation': reduced(frozen[part]['checkpoint_validation'], 2),
+            'oof': ids,
+        } for part, ids in predict.items()} | {'refit': {
+            'fit': reduced(frozen['refit']['fit'], 4),
+            'checkpoint_validation': reduced(frozen['refit']['checkpoint_validation'], 2),
+            'assessment': reduced(frozen['refit']['assessment'], 4),
+        }}
+    jobs = []
+    for group, model, context, aggregation in catalogue(args.suite):
+        c = config_for(model, context, 'clean', SEEDS[0], aggregation=aggregation, family='oof-encoder')
+        if not catalogue_options_match(group, c, args):
+            continue
+        inputs = input_identity(c, include_test=not args.smoke)
+        for part, partition in frozen.items():
+            cfg = {**c, 'partition': part}
+            if args.smoke:
+                target = 'assessment' if part == 'refit' else 'oof'
+                cfg.update(epochs=args.smoke_epochs, smoke_fixture={
+                    'benchmark_updates': 0, 'fit_ids': partition['fit'],
+                    'validation_ids': partition['checkpoint_validation'], 'evaluation_ids': partition[target]})
+            roles_digest = {role: fingerprint(ids) for role, ids in partition.items() if role not in ('fit', 'checkpoint_validation')}
+            jobs.append(job_for(cfg, {**inputs, 'partition_design_sha256': file_sha(path),
+                                      'partition_roles_sha256': fingerprint(partition), 'prediction_ids_sha256': roles_digest}))
+    return dict(schema_version=3, experiment_family='oof-encoder', fixture=args.smoke, suite=args.suite,
+                checkpoint_retention=RETENTION_POLICY, partition_design=frozen, partition_source=str(path.resolve()),
+                partition_source_sha256=file_sha(path), jobs=jobs)
+
+
 def validate_experiment_manifest(manifest):
+    if manifest['schema_version'] == 3:
+        jobs = manifest['jobs']
+        if (not jobs or len({job['run_id'] for job in jobs}) != len(jobs)
+                or len({job['relative_path'] for job in jobs}) != len(jobs)
+                or manifest['checkpoint_retention'] != RETENTION_POLICY):
+            raise ValueError('Expected unique nonempty catalogue jobs and the declared retention policy')
+        if manifest['experiment_family'] == 'oof-encoder':
+            path = Path(manifest['partition_source'])
+            if file_sha(path) != manifest['partition_source_sha256']:
+                raise ValueError('OOF split design changed')
+            declared = read_json(path)['roles']
+            design = manifest['partition_design']
+            verify_oof_roles(design, fixture=manifest['fixture'])
+            if (not manifest['fixture'] and design != declared
+                    or any(set(ids) - set(declared[part][role]) for part, roles in design.items()
+                           for role, ids in roles.items())):
+                raise ValueError('OOF roles differ from the frozen source design')
+        for job in jobs:
+            c = job['config']
+            if job != job_for(c, job['identity']):
+                raise ValueError('Catalogue entry does not reproduce its recorded identity')
+            expected = config_for(c['model'], c['context'], c['dataset_protocol'], c['seed'],
+                                  aggregation=c['aggregation'], family=c.get('experiment_family'))
+            if manifest['fixture']:
+                fixture = c['smoke_fixture']
+                ids = [fixture[f] for f in ('fit_ids', 'validation_ids', 'evaluation_ids')]
+                if (c['epochs'] not in (1, 2) or any(not v for v in ids)
+                        or len(set().union(*ids)) != sum(map(len, ids))):
+                    raise ValueError('Invalid extended smoke fixture')
+                expected.update(epochs=c['epochs'], smoke_fixture=fixture)
+            if 'partition' in c:
+                if c['partition'] not in ('fold-0', 'fold-1', 'fold-2', 'refit') or c['dataset_protocol'] != 'clean':
+                    raise ValueError('Invalid OOF configuration')
+                expected['partition'] = c['partition']
+                roles = manifest['partition_design'][c['partition']]
+                known = job['identity']
+                if (known['partition_design_sha256'] != manifest['partition_source_sha256']
+                        or known['partition_roles_sha256'] != fingerprint(roles)
+                        or known['prediction_ids_sha256'] != {
+                            role: fingerprint(ids) for role, ids in roles.items()
+                            if role not in ('fit', 'checkpoint_validation')}):
+                    raise ValueError('Worker identity differs from its frozen fold roles')
+            if (c != expected or ('test_sha256' in job['identity']) != (not manifest['fixture'])
+                    or not job['identity'].get('code_sha256')):
+                raise ValueError('Catalogue configuration differs from its declared bundle or roles')
+        return
     scope = manifest.get('fixture_scope')
     if scope is None:
         validate_manifest(manifest)
@@ -1544,7 +2119,7 @@ def open_manifest(path):
     path = path.resolve()
     manifest = read_json(path)
     validate_experiment_manifest(manifest)
-    if 'fixture_scope' in manifest and (path.parent == BASELINE or path.parent.is_relative_to(BASELINE)):
+    if ('fixture_scope' in manifest or manifest.get('fixture')) and path.parent.is_relative_to(BASELINE):
         raise ValueError('Smoke fixtures require isolated outputs')
     return manifest
 
@@ -1558,8 +2133,11 @@ def completed(root, job, phase, plan=None):
     if report.get('fixture', False) != ('smoke_fixture' in job['config']):
         raise ValueError(f'Training fixture identity differs: {out}')
     index = training_artifacts(out, job)
-    if plan is None and (phase == 'evaluate' or (out/RETENTION).exists()):
-        plan = read_json(root/'evaluation-plan.json')
+    if phase == 'evaluate' or (out/RETENTION).exists():
+        if 'experiment_family' not in job['config']:
+            plan = read_json(root/'evaluation-plan.json') if plan is None or plan['schema_version'] == 3 else plan
+        elif plan is None or job['run_id'] not in plan['runs']:
+            plan = read_json(out/'frozen-evaluation.json')
     state = verified_retention(out, job, index, plan)
     verify_weight_links(out, index, removable=state['intent']['remove'] if state else ())
     last = out/LAST_STATE
@@ -1576,6 +2154,8 @@ def completed(root, job, phase, plan=None):
 
 
 def freeze(root, jobs, manifest):
+    if manifest.get('schema_version') == 3:
+        return freeze_catalogue(root, manifest)
     protocols = {job['config']['dataset_protocol'] for job in jobs}
     required = {p: [j for j in manifest['jobs'] if j['config']['dataset_protocol'] == p]
                 for p in PROTOCOLS if p in protocols}
@@ -1607,8 +2187,41 @@ def freeze(root, jobs, manifest):
         write_json(registry_path, registry)
 
 
+def freeze_catalogue(root, manifest):
+    entries = {}
+    for job in manifest['jobs']:
+        if not completed(root, job, 'train'):
+            raise RuntimeError(f'Complete the selected training cohort before evaluation; pending {job["run_id"]}')
+        if historical_job(job, manifest):
+            continue
+        out = root/job['relative_path']
+        index = training_artifacts(out, job)
+        config = job['config']
+        ids = (config['smoke_fixture']['validation_ids'] if manifest['fixture'] else
+               manifest['partition_design'][config['partition']]['checkpoint_validation'] if 'partition' in config else
+               read_json(DATA/config['dataset_protocol']/'split-manifest.json')['partition_ids']['validation'])
+        for item in index['criteria'].values():
+            path = out/item['predictions']
+            verified_prediction(path, {'file': path.name, 'sha256': item['predictions_sha256']}, ids=ids,
+                                role='validation', key=job['key'], epoch=item['epoch'], weights=item['weights_sha256'])
+        entries[job['run_id']] = {'key': job['key'], 'index_sha256': file_sha(out/'checkpoint-index.json')}
+    plan = dict(schema_version=3, primary={'criterion': 'macro-f1', 'rule': 'argmax', 'calibration': 'uncalibrated'},
+                tracks=list(CHECKPOINTS), manifest_sha256=fingerprint(manifest), runs=entries)
+    path = control_directory(root, manifest)/'evaluation-plan.json'
+    if path.exists() and read_json(path) != plan:
+        raise ValueError('Frozen catalogue selections changed')
+    if not path.exists():
+        write_json(path, plan)
+
+
 def verify_evaluation_freeze(root, plan, job, manifest_path):
     manifest = open_manifest(manifest_path)
+    if manifest['schema_version'] == 3:
+        expected = {entry['run_id']: entry['key'] for entry in manifest['jobs'] if not historical_job(entry, manifest)}
+        if (plan['schema_version'] != 3 or plan.get('manifest_sha256') != fingerprint(manifest)
+                or {run_id: item['key'] for run_id, item in plan['runs'].items()} != expected):
+            raise ValueError('Evaluation requires the complete, selected catalogue freeze')
+        return
     fixture_key = fingerprint(manifest) if 'fixture_scope' in manifest else None
     if plan['schema_version'] != 2 or plan.get('fixture_manifest_sha256') != fixture_key:
         raise ValueError('Evaluation plan belongs to a different experiment')
@@ -1660,7 +2273,7 @@ def smoke_manifest(args):
 
 
 def ledger_at(root, manifest):
-    path = root/'_manifest-status.json'
+    path = control_directory(root, manifest)/'_manifest-status.json'
     ledger = read_json(path) if path.exists() else initial_ledger(manifest)
     if (ledger['manifest_sha256'] != fingerprint(manifest)
             or set(ledger['runs']) != {j['run_id'] for j in manifest['jobs']}):
@@ -1672,7 +2285,11 @@ def prepare_launch(args):
     indices = comma_indices(args.gpus)
     if args.retry_failed and not args.resume:
         raise ValueError('--retry-failed requires --resume')
-    if args.smoke:
+    if args.manifest and (args.oof or args.suite or args.group or args.aggregation != 'all' or args.smoke):
+        raise ValueError('Use either a prepared manifest or catalogue selectors')
+    if args.benchmark_updates < 0:
+        raise ValueError('Benchmark updates must be nonnegative')
+    if args.smoke and args.suite is None and not args.group and args.aggregation == 'all' and not args.oof:
         if args.seeds or args.manifest or args.benchmark_updates < 0:
             raise ValueError('Smoke uses seed 1729 and a training-derived manifest')
         manifest = smoke_manifest(args)
@@ -1682,23 +2299,43 @@ def prepare_launch(args):
         root = smoke_root/'runs'/fingerprint(manifest)
         manifest_path = root/DEFAULT_MANIFEST.name
         jobs = manifest['jobs']
-    else:
-        manifest_path = (args.manifest or DEFAULT_MANIFEST).resolve()
+    elif args.manifest:
+        manifest_path = args.manifest.resolve()
         manifest = open_manifest(manifest_path)
         if 'fixture_scope' in manifest:
             raise ValueError('Use --smoke to launch a fixture cohort')
         root = manifest_path.parent
         seeds = comma_indices(args.seeds, SEEDS) if args.seeds else SEEDS
         jobs = [job for job in manifest['jobs'] if matches(job['config'], args, seeds)]
+    else:
+        args.suite = args.suite or ('baseline' if args.smoke else 'core')
+        if args.group and not set(args.group) <= set(GROUPS[args.suite]):
+            raise ValueError('Selected groups are outside the suite; hierarchy requires --suite full')
+        manifest = oof_catalogue(args) if args.oof else fixed_catalogue(args, fixture=args.smoke)
+        validate_experiment_manifest(manifest)
+        if args.smoke:
+            smoke_root = args.smoke_root.resolve()
+            if not smoke_root.is_relative_to(SMOKE):
+                raise ValueError(f'Smoke output must be under {SMOKE}')
+            root = smoke_root/'runs'/fingerprint(manifest)
+        else:
+            root = args.oof.resolve().parent if args.oof else BASELINE
+        manifest_path = root/f'encoder-catalogue-{fingerprint(manifest)[:20]}.json'
+        jobs = manifest['jobs']
     if not jobs:
         raise ValueError('No supported model, strategy, protocol and seed combination selected')
+    if manifest.get('experiment_family') == 'oof-encoder' and not manifest['fixture'] and not args.dry_run:
+        count = require_fixed_catalogue(manifest['suite'])
+        print(f'Fixed-split prerequisite complete: {count} verified entries.')
     if manifest_path.exists() and read_json(manifest_path) != manifest:
         raise ValueError(f'Existing experiment manifest differs: {manifest_path}')
     ledger_at(root, manifest)
     gpus = allocated_gpus(indices, allow_busy=args.dry_run)
-    baseline_benchmark = read_json(args.benchmark_summary) if args.benchmark_summary.is_file() else None
+    extended = manifest['schema_version'] == 3
+    baseline_benchmark = read_json(args.benchmark_summary) if not extended and args.benchmark_summary.is_file() else None
     phases = ('train', 'evaluate') if args.phase == 'all' else (args.phase,)
-    preflight(root, jobs, gpus, baseline_benchmark, phases, fixture=args.smoke)
+    preflight(root, [j for j in jobs if not historical_job(j, manifest)], gpus, baseline_benchmark, phases,
+              fixture=args.smoke)
     summary = baseline_benchmark
     if summary and any(row.get('code_sha256') != jobs[0]['identity']['code_sha256']
                        for row in summary['training_inputs'].values()):
@@ -1709,6 +2346,8 @@ def prepare_launch(args):
     write_json(args.session/'launch.json', launch)
     (args.session/'root').write_text(f'{root}\n')
     (args.session/'manifest').write_text(f'{manifest_path}\n')
+    control = control_directory(root, manifest)
+    (args.session/'evaluation-plan').write_text(f'{control / "evaluation-plan.json"}\n')
     with (args.session/'gpus.tsv').open('w') as stream:
         for index, gpu in gpus.items():
             print(index, gpu['gpu_uuid'], sep='\t', file=stream)
@@ -1716,6 +2355,10 @@ def prepare_launch(args):
                   f'| {gpu["gpu"]} | {gpu["used_mib"]}/{gpu["total_mib"]} MiB in use'
                   f'{" | BUSY (hypothetical placement)" if gpu["busy"] else ""}')
     print(f'{len(jobs)} configurations | phases {", ".join(phases)} | manifest {fingerprint(manifest)}')
+    if extended:
+        historical = sum(historical_job(j, manifest) for j in jobs)
+        count = Counter(j['config']['aggregation'] for j in jobs)
+        print(f'{historical} immutable historical entries, {len(jobs)-historical} extension entries | {dict(count)}')
     return 0
 
 
@@ -1723,7 +2366,7 @@ def activate_launch(root, launch):
     manifest = launch['manifest']
     manifest_path = Path(launch['manifest_path'])
     path, ledger = ledger_at(root, manifest)
-    if not manifest_path.exists() and launch['fixture']:
+    if not manifest_path.exists() and (launch['fixture'] or manifest['schema_version'] == 3):
         write_json(manifest_path, manifest)
     if read_json(manifest_path) != manifest:
         raise ValueError('Experiment manifest changed after preflight')
@@ -1733,7 +2376,7 @@ def activate_launch(root, launch):
 
 def queue_phase(session, root, launch, ledger, phase):
     jobs = selected_jobs(launch)
-    plan_path = root/'evaluation-plan.json'
+    plan_path = control_directory(root, launch['manifest'])/'evaluation-plan.json'
     plan = read_json(plan_path) if phase == 'evaluate' and plan_path.exists() else None
     pending, blocked = [], False
     for job in jobs:
@@ -1744,13 +2387,15 @@ def queue_phase(session, root, launch, ledger, phase):
             print(f'Failed {phase} requires --retry-failed --resume: {job["relative_path"]}')
             continue
         if completed(root, job, phase, plan):
-            if not launch['resume'] and not (launch['fixture'] and state == 'complete'):
+            if not launch['resume'] and not (launch['fixture'] and state == 'complete') and not historical_job(job, launch['manifest']):
                 raise FileExistsError(f'Completed {phase} exists. Re-run with --resume: {job["relative_path"]}')
             if state != 'complete':
                 ledger['runs'][job['run_id']][phase] = {
                     'state': 'complete', 'verified_utc': timestamp(), 'previous_attempts': previous_attempts(status)}
             print(f'Verified {phase} complete: {job["relative_path"]}')
             continue
+        if historical_job(job, launch['manifest']):
+            raise ValueError('Historical regression detected; refusing to schedule baseline retraining')
         if state == 'complete':
             raise ValueError(f'Completed run is missing verified {phase} artifacts: {job["relative_path"]}')
         if state in ('running', 'interrupted') and not launch['resume']:
@@ -1759,7 +2404,8 @@ def queue_phase(session, root, launch, ledger, phase):
             status.update(state='interrupted', recovered_utc=timestamp(),
                           error='Previous launcher exited without a terminal record')
         pending.append(job)
-    pending.sort(key=lambda job: (-(duration(launch['summary'], job, phase) or 0), job['relative_path']))
+    if launch['manifest']['schema_version'] == 2:
+        pending.sort(key=lambda job: (-(duration(launch['summary'], job, phase) or 0), job['relative_path']))
     with (session/f'{phase}.tsv').open('w') as stream:
         for job in pending:
             protocol, model, context, seed = config_key(job['config'])
@@ -1887,7 +2533,7 @@ def worker_error(path, code):
 
 def report_phase_progress(root, launch, ledger, phase):
     snapshot = progress_snapshot(root, launch, ledger, phase)
-    write_json(root/'_progress.json', snapshot)
+    write_json(control_directory(root, launch['manifest'])/'_progress.json', snapshot)
     counts = snapshot['protocol_counts']
     eta = snapshot['eta_seconds']
     activity = ', '.join(f'{p} {c["complete"]}/{sum(c.values())} complete, {c["failed"]} failed, '
@@ -1923,7 +2569,8 @@ def record_worker(root, launch, path, ledger, args):
             stages[phase] = state
         finish_worker(root, job, phase, state, args.exit_code, args.interrupted)
     write_json(path, ledger)
-    append_event(root, job, phase, state, progress_snapshot(root, launch, ledger, phase))
+    append_event(control_directory(root, launch['manifest']), job, phase, state,
+                 progress_snapshot(root, launch, ledger, phase))
     return 10 if state['state'] in ('failed', 'interrupted') else 0
 
 
@@ -1978,12 +2625,13 @@ def summarize_launch(root, launch, ledger, success):
         if not launch['resume'] and (not selected_devices <= devices or peak < len(selected_devices)):
             print('Smoke outputs are complete, but confirmed GPU participation is incomplete', file=sys.stderr)
             verified = False
-    summary_path = root/'_launch-summary.json'
+    control = control_directory(root, launch['manifest'])
+    summary_path = control/'_launch-summary.json'
     previous = read_json(summary_path) if summary_path.exists() else {}
     preserve_verification = previous.get('verified') and (
         not verified or all(previous['phases'].get(phase, {}).get('complete', 0) >= results[phase]['complete']
                             for phase in phases))
-    if (not preserve_verification and launch['fixture'] and verified
+    if (not preserve_verification and launch['manifest']['schema_version'] == 2 and launch['fixture'] and verified
             and len(jobs) == 32 and phases == ['train', 'evaluate']
             and all(j['config']['epochs'] == 1 for j in jobs)
             and min(j['config']['smoke_fixture']['benchmark_updates'] for j in jobs
@@ -1998,7 +2646,7 @@ def summarize_launch(root, launch, ledger, success):
                    allocated_gpu_hours=snapshot['allocated_gpu_hours'])
     if not preserve_verification:
         write_json(summary_path, summary)
-    write_json(root/'_last-launch-summary.json', summary)
+    write_json(control/'_last-launch-summary.json', summary)
     print(json.dumps(summary, indent=2))
     return int(not verified)
 
@@ -2055,6 +2703,10 @@ def main(argv=None):
     modes = manifest.add_mutually_exclusive_group()
     modes.add_argument('--validate', action='store_true', help='Recompute all input fingerprints without writing')
     modes.add_argument('--replace-pending', action='store_true', help='Archive and refresh an unstarted manifest')
+    migration = operations.add_parser('migrate-baseline', help='Install or verify canonical aliases for the historical cohort')
+    migration.add_argument('--root', type=Path, default=BASELINE)
+    migration.add_argument('--check', action='store_true')
+    operations.add_parser('verify-chunk-caps', help='Verify long-encoder compatibility with the three clean chunkers')
     benchmark = operations.add_parser('benchmark', help='Recalculate estimates from verified training fixtures')
     benchmark.add_argument('--smoke-root', type=Path, required=True)
     benchmark.add_argument('--benchmark-summary', type=Path, required=True)
@@ -2072,6 +2724,10 @@ def main(argv=None):
     prepare.add_argument('--smoke-root', type=Path, default=SMOKE)
     prepare.add_argument('--smoke-epochs', type=int, choices=(1, 2), default=1)
     prepare.add_argument('--benchmark-updates', type=int, default=12)
+    prepare.add_argument('--suite', choices=GROUPS)
+    prepare.add_argument('--group', choices=tuple('ABCDE'), action='append')
+    prepare.add_argument('--aggregation', choices=(*BUNDLES, 'all'), default='all')
+    prepare.add_argument('--oof', type=Path)
     for option in ('--smoke', '--dry-run', '--resume', '--retry-failed'):
         prepare.add_argument(option, action='store_true')
     queue = operations.add_parser('queue-artifacts', help='Read and update structured launcher artifacts')
@@ -2093,11 +2749,19 @@ def main(argv=None):
     if args.operation == 'manifest':
         path = args.manifest.resolve()
         if args.validate:
-            if read_json(path) != production_manifest():
+            if path == DEFAULT_MANIFEST and (path.parent/'manifest-history/canonical-baseline-v1.json').is_file():
+                migrate_historical(path.parent, check_only=True)
+            elif read_json(path) != production_manifest():
                 raise ValueError('Production manifest differs from the verified configuration and inputs')
             print(f'96 verified production configurations | {fingerprint(read_json(path))}')
         else:
             create_manifest(path, args.replace_pending)
+        return 0
+    if args.operation == 'migrate-baseline':
+        migrate_historical(args.root, check_only=args.check)
+        return 0
+    if args.operation == 'verify-chunk-caps':
+        build_chunk_compatibility()
         return 0
     if args.operation == 'benchmark':
         if args.min_steady_updates < 1:

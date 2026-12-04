@@ -26,6 +26,12 @@ def job_for(config, identity):
     key = fingerprint({'config': config, 'identity': identity})
     run_id = f'epochs-{config["epochs"]}-seed-{config["seed"]}-loss-{config["loss"]}-{key[:16]}'
     prefix = (config['dataset_protocol'], config['model'], config['context'])
+    if 'experiment_family' in config:
+        run_id = f'epochs-{config["epochs"]}-seed-{config["seed"]}-{key[:16]}'
+        if 'partition' in config:
+            part = config['partition']
+            prefix = ('refits', *prefix[1:]) if part == 'refit' else ('folds', part, *prefix[1:])
+        prefix = (*prefix, config['bundle'])
     return {'run_id': run_id, 'key': key, 'config': config, 'identity': identity,
             'relative_path': str(Path(*prefix) / run_id), 'expected_stages': ['train', 'evaluate']}
 
@@ -54,7 +60,7 @@ def validate_manifest(manifest):
 def evaluation_identity(plan, job):
     signature = {'schema_version': plan['schema_version'], 'primary': plan['primary'],
                  'tracks': plan['tracks'], 'run': plan['runs'][job['run_id']]}
-    if plan['schema_version'] >= 2:
+    if plan['schema_version'] == 2:
         signature['validation_selection'] = plan['validation_selections'][job['config']['dataset_protocol']]
     return fingerprint(signature)
 
@@ -197,11 +203,48 @@ def prediction_rows(path):
     return payload if isinstance(payload, list) else payload['predictions']
 
 
+def softmax(values):
+    p = np.exp(values - values.max(axis=-1, keepdims=True))
+    return p/p.sum(axis=-1, keepdims=True)
+
+
+def verify_chunk_pool(chunks, row, probabilities, metadata):
+    aggregation = metadata['aggregation']
+    raw = np.asarray([item['logits'] for item in chunks], dtype=np.float64)
+    if aggregation == 'mean-logits':
+        return np.allclose(raw.mean(axis=0), row['logits'], rtol=RECONSTRUCTION_RTOL, atol=RECONSTRUCTION_ATOL)
+    if aggregation == 'hierarchical-attention':
+        return True  # Replay requires the checkpoint and chunk hidden states.
+    if aggregation == 'attention':
+        weights = np.array([item['attention_weight'] for item in chunks])
+        target = weights @ raw
+        return ((weights >= 0).all() and np.isclose(weights.sum(), 1)
+                and np.allclose(target, row['logits'], rtol=RECONSTRUCTION_RTOL, atol=RECONSTRUCTION_ATOL))
+    params = metadata['aggregation_parameters']
+    if aggregation == 'smooth-evidence':
+        beta = params['beta']
+        logp = raw - np.logaddexp.reduce(raw, axis=1, keepdims=True)
+        evidence = (np.logaddexp.reduce(beta*logp, axis=0) - np.log(len(raw)))/beta
+        return np.allclose(softmax(evidence), probabilities, rtol=RECONSTRUCTION_RTOL, atol=RECONSTRUCTION_ATOL)
+    if aggregation not in ('ordinal-mean', 'ordinal-max'):
+        return False
+    thresholds = np.array([item['ordinal_cumulative_probabilities'] for item in chunks])
+    pooled = thresholds.mean(axis=0) if aggregation == 'ordinal-mean' else thresholds.max(axis=0)
+    def classes(q):
+        x = np.maximum(-np.diff(q, axis=-1, prepend=1, append=0), params['probability_floor'])
+        return x/x.sum(axis=-1, keepdims=True)
+    return (thresholds.shape == (len(chunks), 3) and np.isfinite(thresholds).all()
+            and ((thresholds >= 0) & (thresholds <= 1)).all() and (np.diff(thresholds, axis=1) <= 0).all()
+            and np.allclose(pooled, row['ordinal_cumulative_probabilities'], atol=RECONSTRUCTION_ATOL)
+            and np.allclose(classes(thresholds), softmax(raw), atol=RECONSTRUCTION_ATOL)
+            and np.allclose(classes(pooled), probabilities, atol=RECONSTRUCTION_ATOL))
+
+
 def validate_predictions(payload, *, ids=None, role=None, key=None):
     rows = payload['predictions']
     metadata = payload['metadata']
     if (payload['schema_version'] != SCHEMA or metadata['label_order'] != list(LABELS)
-            or metadata['role'] not in ('validation', 'test', 'fixture-evaluation')
+            or metadata['role'] not in ('validation', 'test', 'fixture-evaluation', 'oof', 'assessment', 'test-transfer')
             or metadata['role'] == 'fixture-evaluation' and not metadata['training_fixture']
             or role is not None and role != metadata['role']
             or key is not None and key != metadata['key']):
@@ -239,7 +282,7 @@ def validate_predictions(payload, *, ids=None, role=None, key=None):
                 or row['source_split'] not in ('train', 'test') or not row['group_id'] or not row['text_sha256']
                 or metadata['training_fixture'] and row['source_split'] != 'train'
                 or not metadata['training_fixture'] and row['source_split'] != (
-                    'test' if metadata['role'] == 'test' else 'train')):
+                    'test' if metadata['role'] in ('test', 'test-transfer') else 'train')):
             raise ValueError(f'Role, label or source identity differs for {row["doc_id"]}')
         if not (0 <= row['covered_source_tokens'] <= row['original_content_tokens']
                 <= row['original_encoder_tokens'] and row['processed_encoder_tokens'] > 0):
@@ -251,8 +294,7 @@ def validate_predictions(payload, *, ids=None, role=None, key=None):
             raw_chunks = np.asarray([chunk['logits'] for chunk in chunks])
             spans = [chunk['source_characters'] for chunk in chunks]
             if (raw_chunks.shape != (len(chunks), len(LABELS)) or not np.isfinite(raw_chunks).all()
-                    or not np.allclose(raw_chunks.mean(axis=0), logits[index],
-                                       rtol=RECONSTRUCTION_RTOL, atol=RECONSTRUCTION_ATOL)
+                    or not verify_chunk_pool(chunks, row, probabilities[index], metadata)
                     or [chunk['index'] for chunk in chunks] != list(range(len(chunks)))
                     or spans[0][0] != 0 or spans[-1][1] != row['source_characters']
                     or any(start >= end for start, end in spans)
@@ -273,7 +315,7 @@ def save_predictions(path, job, rows, batches, *, role, epoch, checkpoint_sha256
         'representation': c['context'], 'seed': c['seed'], 'role': role, 'epoch': epoch,
         'checkpoint_sha256': checkpoint_sha256, 'run_configuration': 'run-config.json',
         'split_sha256': job['identity']['split_sha256'],
-        'source_artifact_sha256': job['identity']['test_sha256' if role == 'test' else 'train_sha256'],
+        'source_artifact_sha256': job['identity']['test_sha256' if role in ('test', 'test-transfer') else 'train_sha256'],
         'chunk_config_sha256': job['identity'].get('chunk_config_sha256'),
         'model_and_tokenizer_sha256': job['identity']['model'].get('sha256'),
         'configuration_sha256': fingerprint(c),
@@ -289,6 +331,10 @@ def save_predictions(path, job, rows, batches, *, role, epoch, checkpoint_sha256
         'reconstruction_tolerance': {'atol': RECONSTRUCTION_ATOL, 'rtol': RECONSTRUCTION_RTOL},
         'batch_timing': 'Model forward through transfer to host for the batch. No standalone-document latency measurement.',
     }
+    if 'experiment_family' in c:
+        metadata.update(experiment_family=c['experiment_family'], bundle=c['bundle'], head=c['head_type'],
+                        loss=c['loss'], partition=c.get('partition'), aggregation_parameters=c['aggregation_parameters'],
+                        partition_design_sha256=job['identity'].get('partition_design_sha256'))
     artifact = {'schema_version': SCHEMA, 'metadata': metadata, 'batches': batches, 'predictions': rows}
     validate_predictions(artifact, role=role, key=job['key'])
     write_json(path, artifact, compact=True)
@@ -542,6 +588,34 @@ def evaluation_artifacts(out, job, index, plan):
             or report['evaluation_plan_key'] != evaluation_identity(plan, job)
             or set(report['results']) != set(CHECKPOINTS) or report['primary'] != 'macro-f1'):
         raise ValueError(f'Evaluation differs from frozen plan: {out}')
+    if report['schema_version'] == 3:
+        roles = report['prediction_roles']
+        expected = job['identity']['prediction_ids_sha256']
+        primary = 'assessment' if job['config']['partition'] == 'refit' else 'oof'
+        if (roles.keys() != expected.keys() or report['primary_role'] != primary
+                or report['results'] != roles[primary]['results'] or report['coverage'] != roles[primary]['coverage']):
+            raise ValueError('OOF report does not match the declared prediction roles')
+        for role, record in roles.items():
+            if set(record['results']) != set(CHECKPOINTS):
+                raise ValueError('Prediction role is missing frozen selectors')
+            verified = {}
+            for criterion, result in record['results'].items():
+                item = index['criteria'][criterion]
+                name = f'{role}-predictions-epoch-{item["epoch"]}.json'
+                if (result['predictions'] != name or result['epoch'] != item['epoch']
+                        or result['checkpoint_sha256'] != item['weights_sha256']
+                        or result['metrics']['support'] != record['coverage']['documents']):
+                    raise ValueError('OOF prediction role differs from its stored checkpoint or support')
+                if name in verified:
+                    if verified[name] != result:
+                        raise ValueError('Coincident OOF checkpoint aliases disagree')
+                    continue
+                rows = verified_prediction(out/name, {'file': name, 'sha256': result['predictions_sha256']},
+                                           role=role, key=job['key'], epoch=item['epoch'], weights=item['weights_sha256'])
+                if fingerprint([r['doc_id'] for r in rows]) != expected[role]:
+                    raise ValueError('OOF prediction membership differs from the frozen role')
+                verified[name] = result
+        return report
     checked = {}
     for criterion, item in index['criteria'].items():
         result = report['results'][criterion]

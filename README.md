@@ -17,8 +17,27 @@ We use the English and French business documents released by Ndiaye, Hamdi, Mokh
 | 2.1 | How do individual encoders perform across context and split choices? | 96/96 production runs verified |
 | 2.2 | Which performance differences are supported, and what do they cost? | [Paired comparisons](notebooks/2.2-model-comparison.ipynb) complete |
 | 2.3 | Can calibration and complementary models reduce consequential errors? | [Exploratory policy analysis](notebooks/2.3-decision-policies.ipynb) complete |
-| 2.4 | Do learned policies transfer from genuinely held-out development predictions? | Group-aware pilot designed, awaiting approval |
+| 2.1 extension | What happens when we train with different evidence pools and heads? | Encoder catalogue prepared, production fits pending |
+| 2.4 | Can policies learned on grouped out-of-fold predictions transfer to reserved assessment? | [Encoder and policy design](notebooks/2.4-oof-policy-learning.ipynb) prepared, production fits pending |
+| 2.5 | Do saved chunk predictions suggest local evidence dilution or opportunities for escalation? | [Historical diagnostics](notebooks/2.5-chunk-aggregation-analysis.ipynb) complete |
 | Later | Can models explain contextual sensitivity, specialise or transfer across corpora? | [Research directions](#8-research-roadmap) planned |
+
+### What makes the same information sensitive?
+
+We distinguish **explicit** evidence stated in one span, **compositional** evidence
+that emerges when several facts are combined, **inferential** evidence obtained
+with permitted outside information, and **contextual** sensitivity that changes
+with the disclosure policy, audience, destination or purpose. An unreleased
+number can be explicit. A project alias, milestone and dependency can jointly
+reveal a plan. The same document may be suitable for an authorised partner
+review and unsuitable for public release.
+
+We describe the general task as estimating $p(y\mid x,c,E)$ for document $x$,
+policy context $c$ and permitted evidence $E$. SensDoc supplies an implicit
+policy and the classifier receives only $x$. The labels support ordinal
+document classification. Evidence mechanisms, policy changes and external
+inference need separate evaluation.
+[Evidence mechanisms and examples](scratchpad/notes/2.4-adaptive-sensitivity-research-report.md)
 
 ## 1. From the release to an exploratory dataset
 
@@ -246,6 +265,32 @@ assessment cohort to test whether those gains transfer.
 ![Test performance as models are added in a fixed validation-selected order](notebooks/figures/2.3-decision-policies/2.3-decision-policies-classifier-increments.png)
 
 
+### Evidence aggregation and adaptive decisions
+
+With arithmetic mean-logit pooling, ten chunks contribute equally. In the
+historical clean runs, the mean gap between highest chunk and document
+restricted probability increased from **0.161** on 2–4 chunks to **0.328** on
+five or more. Replacing the combined output with maximum cumulative evidence
+lowered severe underclassification from **2.39% to 0.94%** and raised raw cost
+from **0.650 to 0.958**. The checkpoints were trained with mean logits.
+These post-hoc diagnostics motivate matching training with the proposed
+pooling rules. A high chunk score flags a case for evidence auditing.
+[Historical aggregation analysis](notebooks/2.5-chunk-aggregation-analysis.ipynb)
+
+![Historical maximum chunk versus document restricted probability across clean encoder runs](notebooks/figures/2.5-chunk-aggregation-analysis/2.5-chunk-aggregation-analysis-chunk-document-gap.png)
+
+The selective-escalation study in entity-targeted sentiment chose a risk
+signal, routing fraction and corrective action. Here we write
+$\pi=(m_0,g,s,r,a,f,d)$ for the initial classifier, context rule, current risk
+signal, processing gate or budget, additional action, fusion of obtained
+predictions, and final decision. A sequential policy may obtain another
+representation or call another encoder if the expected reduction in
+security cost justifies it. The gate uses observations already obtained.
+We evaluate complete policies by macro F1, quadratic weighted kappa,
+probability quality, realised cost and compute. We also examine constrained
+underclassification and overclassification.
+[Prior selective-escalation study](https://arxiv.org/abs/2611.02989) · [Policy and split design](notebooks/2.4-oof-policy-learning.ipynb)
+
 ## 6. Reproduction
 
 The saved notebooks and PNGs give a reading path from dataset transformation through overlap, chunking and the baseline. For a full rerun, follow the cluster environment in [AGENTS.md](AGENTS.md). Extract the release’s `dataset_iii/train/` and `dataset_iii/test/` under `data/sensDoc/raw/` and place the paper PDF at `data/sensDoc/raw/paper.pdf`. Provide local tokenizer and encoder checkpoints and the BGE-M3 and Gemma resources. Exact reconstruction of the clean split also requires the locally held `data/sensDoc/audit/overlap/review.json` that matches the approved review checksum.
@@ -261,7 +306,8 @@ CUDA_VISIBLE_DEVICES="$BGE_GPU_UUID" python scripts/1.3-chunking.py --strategy s
 python scripts/1.3-chunking.py --strategy llm-chunks --resume
 python tests/test_baseline.py
 python scripts/2.1-training-encoders.py manifest
-python scripts/2.1-training-encoders.py manifest --validate
+# On a completed historical benchmark, verify canonical aliases and frozen results.
+python scripts/2.1-training-encoders.py migrate-baseline --check
 ```
 
 Use `--validate-only` on each chunk strategy to verify source reconstruction and token budgets. The targeted Gemma repair mode is `--strategy llm-chunks --retry-fallbacks --max-retries 3`. If it changes artifact fingerprints before production starts, use `manifest --replace-pending` on the training entry point and refresh the smoke benchmark.
@@ -290,7 +336,7 @@ new allocation. Interrupted training resumes from the latest saved epoch checkpo
 
 ```bash
 bash slurm/2.1-training-encoders.sh --protocol both --model all --strategy all --gpus 0,1,2,3 --smoke
-bash slurm/2.1-training-encoders.sh --protocol both --gpus 0,1,2,3 --phase all --resume
+bash slurm/2.1-training-encoders.sh --suite baseline --protocol both --gpus 0,1,2,3 --phase all --resume
 ```
 
 The published four-A40 benchmark measured all 16 configurations and five checkpoint reloads. Its wall-time estimates include training and evaluation. [Smoke summary](outputs/baseline-smoke/publication-smoke.json) · [Benchmark summary](outputs/baseline-smoke/publication-benchmark.json)
@@ -303,7 +349,7 @@ The published four-A40 benchmark measured all 16 configurations and five checkpo
 
 The consolidated launcher's 32-path smoke completed training and evaluation on four A40s. Its refreshed ten-epoch estimate is 20.5 h central and 28.0 h conservative. Pass the verified smoke run's `benchmark-summary.json` to `--benchmark-summary` to use these measurements during preflight. [Verification notes](scratchpad/notes/1.0-baseline-notes.md)
 
-Use `--phase train` followed by `--phase evaluate --resume` to review training before inference. Each production protocol requires all 48 verified training runs before evaluation. Use `--resume` for interrupted runs and add `--retry-failed` to retry a recorded failure after reviewing its log. Predictions, chunk logits, provenance and checkpoints stay in the local experiment directories under the existing retention policy.
+Use `--phase train` followed by `--phase evaluate --resume` to review training before inference. The historical cohort uses 48 verified training runs per protocol. For the extension, evaluation waits for the full selected catalogue. Use `--resume` for interrupted runs and add `--retry-failed` to retry a recorded failure after reviewing its log. Predictions, chunk logits, provenance and checkpoints stay in the local experiment directories under the existing retention policy.
 
 The Python entry point also supports a single training run in `outputs/baseline-single/`. Select one GPU from the active allocation.
 
@@ -330,6 +376,71 @@ write local fold plans without training models. The separate A6000 fixture
 timing uses `python scripts/2.3-decision-analysis.py benchmark --devices 2`
 inside a valid allocation with two idle GPUs.
 
+### Evidence-aware encoder and policy runs
+
+For an existing, verified baseline, run the migration once and verify
+long-encoder token bounds. The migration adds canonical aliases to the
+completed 96 runs and keeps their original paths and scientific identities.
+The separate mmBERT cache subdivides any over-budget spans without
+modifying the shared chunk files.
+
+```bash
+python scripts/2.1-training-encoders.py migrate-baseline
+python scripts/2.1-training-encoders.py verify-chunk-caps
+```
+
+The core includes **198 new fixed-split fits**, followed by **328
+out-of-fold and refit runs**. The hierarchy adds 45 fixed-split and 60
+out-of-fold or refit runs. Scope and grouping are explicit. Both historical
+protocols stay in the cumulative fixed-split catalogue, and all new
+variants use the clean protocol. Use a valid allocation and check that
+the listed GPU indices are idle before starting.
+
+```bash
+bash slurm/2.1-training-encoders.sh --protocol both --gpus 0,1 --phase all --resume &&
+bash slurm/2.4-oof-policy-learning.sh --protocol clean --gpus 0,1 --phase encoders --resume &&
+bash slurm/2.4-oof-policy-learning.sh --protocol clean --gpus 0,1 --phase policies --resume
+```
+
+Pass `--suite full` to each stage to include hierarchy. Append
+`--dry-run` to the fixed and OOF encoder commands to inspect their
+schedules without training. `--suite baseline` selects the historical
+fixed-split cohort and the 16 historical configurations for newly fitted
+OOF controls. The intermediate `--suite semantic` adds all 22 new
+matched semantic configurations, with 66 fixed-split fits and 152 OOF/refit
+fits. The historical, semantic, core and full scopes use the same underlying
+run identities when a configuration and role is shared. Fixed-split groups
+A–E can also be selected individually
+with repeated `--group` flags. Use `--resume` after interruption and
+add `--retry-failed` for a recorded worker failure after inspecting its log. The next allocation
+can resume with the same scope and the visible GPU indices appropriate
+to that task.
+
+```bash
+bash slurm/2.1-training-encoders.sh --suite core --group C --protocol clean --model bert --strategy semantic-chunks --aggregation smooth-evidence --benchmark-updates 3 --gpus 0 --phase all --smoke --resume
+bash slurm/2.4-oof-policy-learning.sh --suite core --group C --protocol clean --model bert --strategy semantic-chunks --gpus 0 --phase encoders --smoke --resume
+```
+
+To exercise the policy phase on an isolated completed fixture, pass its
+catalogue path as `--manifest`:
+
+```bash
+bash slurm/2.4-oof-policy-learning.sh --phase policies --suite core --gpus 0 --smoke --manifest "$fixture_manifest" --resume
+```
+
+A fixture catalogue is the `encoder-catalogue-*.json` printed by its
+launcher in `outputs/baseline-smoke/runs/`. The bounded timing projection
+can be refreshed from local verified H100 runs:
+
+```bash
+python scripts/2.4-oof-design.py --estimate-h100 outputs/oof-policy-learning/3-fold-assessment/split-manifest.json --gpus 2
+```
+
+Separate historical evidence diagnostics use
+`python scripts/2.5-chunk-aggregation-analysis.py fit` followed by
+`python scripts/2.5-chunk-aggregation-analysis.py evaluate`.
+[Execution evidence and limitations](scratchpad/notes/2.4-adaptive-sensitivity-implementation.md)
+
 ## 7. Limitations and next questions
 
 Synthetic labels and generator-specific wording may favour shortcuts. Human disagreement in the reference paper motivates close inspection of high-cost errors. The test set has already informed the overlap and vocabulary investigation, so follow-up hypotheses would benefit from a fresh benchmark. Changing the training composition can affect the protocol comparison alongside leakage control. The asymmetric weights encode a research preference about disclosure risk and should be revisited with domain stakeholders.
@@ -338,7 +449,7 @@ The production results show that F1 and severe underclassification can favour di
 
 ## 8. Research roadmap
 
-The leakage-controlled benchmark now grounds the next experiments. Stage 2.4 would test probability calibration and simple combinations with grouped out-of-fold predictions. We can study contextual evidence, interpretability and external transfer in parallel. Each direction answers a different question about what transfers beyond SensDoc.
+The leakage-controlled benchmark now grounds the next experiments. Stage 2.4 prepares grouped out-of-fold encoder fits, probability calibration, static fusion and adaptive escalation. We can study contextual evidence, interpretability and external transfer in parallel. Each direction answers a different question about what transfers beyond SensDoc.
 
 ![Conceptual roadmap from dataset integrity and encoder benchmarks through security-aware learning, contextual inference, interpretability, model routing, LLM adaptation and transfer](notebooks/figures/future-work/future-work-research-roadmap.png)
 
