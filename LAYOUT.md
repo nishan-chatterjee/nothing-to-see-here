@@ -171,3 +171,28 @@ policy, diagnostics and timing fixture under `outputs/decision-analysis/`.
 Stage 2.4's planner writes group-aware fold designs under `outputs/oof-design/`.
 These directories are local. The executed notebooks, selected PNGs and
 publication JSON give the public aggregate results.
+
+The frozen historical run IDs remain in `outputs/baseline/experiment-manifest.json`.
+The receipt in `manifest-history/canonical-baseline-v1.json` maps each ID to
+its `mean-logits--categorical-linear--ce` alias. Verify saved scores, curves,
+predictions and checkpoint epochs through those aliases with
+`python scripts/2.2-model-comparison.py verify --canonical-paths`.
+The schema-3 fixed suites have their own manifests and ledgers. Check
+coverage and available scores with `python scripts/2.0-scoring.py status --catalogue full`.
+The separate assessment workflow under `outputs/oof-policy-learning/`
+keeps its split, catalogue, refit and OOF artifacts local.
+
+### Notebook and figure inventory
+
+| Notebook | Exported PNGs | Subject |
+| --- | ---: | --- |
+| [1.0](notebooks/1.0-data-transform.ipynb) | 0 | Source and record verification |
+| [1.1](notebooks/1.1-data-explorer.ipynb) | 4 | Dataset, vocabulary and tokenisation |
+| [1.2](notebooks/1.2-overlap-analysis.ipynb) | 8 | Overlap, thresholds and approved splits |
+| [1.3](notebooks/1.3-chunking-analysis.ipynb) | 2 | Chunk lengths, fallbacks and boundaries |
+| [2.0](notebooks/2.0-baseline-analysis.ipynb) | 8 | Baselines, Pareto, selection and calibration |
+| [2.2](notebooks/2.2-model-comparison.ipynb) | 6 | Paired comparisons, subgroup performance and compute |
+| [2.3](notebooks/2.3-decision-policies.ipynb) | 8 | Decision rules, ensemble replay and policy design |
+| [2.4](notebooks/2.4-oof-policy-learning.ipynb) | 5 | Sensitivity mechanisms, policy and assessment design |
+| [2.5](notebooks/2.5-chunk-aggregation-analysis.ipynb) | 5 | Pooling, evidence, subgroup composition and gates |
+| [Research roadmap](notebooks/future-work.ipynb) | 3 | Research progression, inference and routing |

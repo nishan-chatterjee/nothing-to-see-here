@@ -11,6 +11,7 @@ import numpy as np
 
 from sensdoc.data import (BASELINE, CONTEXTS, DATA, LABELS, PROTOCOLS, ROOT, SEEDS, STRATEGIES,
                           file_sha, fingerprint, read_json, write_json)
+from sensdoc.publication import historical_artifact_paths
 from sensdoc.scoring import (COST, PRIMARY_TRACK, configuration_key, evaluation_artifacts, metric_values,
                              scores, training_artifacts, validate_manifest, verified_prediction,
                              verify_frozen_selection)
@@ -163,7 +164,7 @@ def run_efficiency(train, evaluation, train_env, test_env, test_payload, track, 
     )
 
 
-def collect(root, *, hash_weights=False):
+def collect(root, *, hash_weights=False, canonical_paths=False):
     manifest = read_json(root/'experiment-manifest.json')
     validate_manifest(manifest)
     ledger = read_json(root/'_manifest-status.json')
@@ -173,6 +174,8 @@ def collect(root, *, hash_weights=False):
     if ledger['manifest_sha256'] != ident or launch['manifest_sha256'] != ident or not launch['verified']:
         raise ValueError('Production manifest, ledger or launch summary disagree')
     jobs = manifest['jobs']
+    paths = (historical_artifact_paths(root) if canonical_paths
+             else {job['run_id']: root/job['relative_path'] for job in jobs})
     if set(ledger['runs']) != {j['run_id'] for j in jobs} or set(plan['runs']) != set(ledger['runs']):
         raise ValueError('Production ledger or evaluation plan membership differs')
     split_paths = {name: DATA/name/'split-manifest.json' for name in PROTOCOLS}
@@ -202,7 +205,7 @@ def collect(root, *, hash_weights=False):
         if job['identity']['split_sha256'] != split_hashes[protocol] or c['loss'] != 'ce' or c['aggregation'] != 'mean-logits':
             raise ValueError('Production run differs from the frozen split or objective')
         split = splits[protocol]
-        out = root/job['relative_path']
+        out = paths[job['run_id']]
         verify_frozen_selection(root, plan, job)
         index = training_artifacts(out, job)
         train = read_json(out/'train-report.json')
@@ -385,10 +388,12 @@ def main():
     parser.add_argument('--output-root', type=Path, default=OUTPUT)
     parser.add_argument('--draws', type=int, default=5000)
     parser.add_argument('--hash-weights', action='store_true', help='Rehash every retained checkpoint; reads about 155 GiB')
+    parser.add_argument('--canonical-paths', action='store_true',
+                        help='Read the frozen artifacts through their verified bundle aliases')
     args = parser.parse_args()
     if args.draws < 2000:
         parser.error('Use at least 2,000 resampling draws')
-    report, cohort = collect(args.root, hash_weights=args.hash_weights)
+    report, cohort = collect(args.root, hash_weights=args.hash_weights, canonical_paths=args.canonical_paths)
     write_json(args.output_root/'baseline-inventory.json', report, compact=True)
     if args.action == 'analyse':
         contrasts = cohort_comparisons(cohort, args.draws)

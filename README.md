@@ -20,6 +20,7 @@ We use the English and French business documents released by Ndiaye, Hamdi, Mokh
 | 2.1 extension | What happens when we train with different evidence pools and heads? | Encoder catalogue prepared, production fits pending |
 | 2.4 | Can policies learned on grouped out-of-fold predictions transfer to reserved assessment? | [Encoder and policy design](notebooks/2.4-oof-policy-learning.ipynb) prepared, production fits pending |
 | 2.5 | Do saved chunk predictions suggest local evidence dilution or opportunities for escalation? | [Historical diagnostics](notebooks/2.5-chunk-aggregation-analysis.ipynb) complete |
+| Next analyses | Do matched pooling rules preserve evidence, and which policies transfer within a compute budget? | Awaiting matched clean and reserved-assessment outputs |
 | Later | Can models explain contextual sensitivity, specialise or transfer across corpora? | [Research directions](#8-research-roadmap) planned |
 
 ### What makes the same information sensitive?
@@ -39,9 +40,11 @@ document classification. Evidence mechanisms, policy changes and external
 inference need separate evaluation.
 [Evidence mechanisms and examples](scratchpad/notes/2.4-adaptive-sensitivity-research-report.md)
 
+![Illustrative examples of explicit, compositional, inferential and contextual sensitivity](notebooks/figures/2.4-oof-policy-learning/2.4-oof-policy-learning-sensitivity-mechanisms.png)
+
 ## 1. From the release to an exploratory dataset
 
-[Notebook 1.0](notebooks/1.0-data-transform.ipynb) converts the release’s 3,264 training and 816 test text files into lossless JSON records. It preserves source text and line endings, verifies the round trip, and derives stable IDs from release-relative filenames. Filename metadata records the supplied class, language, generator and optional guideline flag. Only the document text goes into the classifiers or chunkers.
+[Notebook 1.0](notebooks/1.0-data-transform.ipynb) verifies the lossless JSON records against the release’s 3,264 training and 816 test text files. The conversion script preserves source text and line endings and derives stable IDs from release-relative filenames. Filename metadata records the supplied class, language, generator and optional guideline flag. Only the document text goes into the classifiers or chunkers.
 
 [Notebook 1.1](notebooks/1.1-data-explorer.ipynb) checks the source distributions first. The generators supply 1,020 documents each. The combined language counts are close, at 2,031 English and 2,049 French, while class counts range from 988 public to 1,103 confidential. The supplied test split contains 204 documents per class.
 
@@ -171,6 +174,11 @@ Earlier local runs used seed 42, five epochs, an RTX A6000 and a different valid
 
 ### Production comparison
 
+Quadratic weighted kappa (QWK) compares squared ordinal disagreement
+with the disagreement expected from the class marginals. Severe
+underclassification counts predictions at least two classes below the
+supplied label and uses all test documents as the denominator.
+
 <!-- BEGIN: BASELINE RESULTS -->
 
 **Production status.** 96/96 runs trained, 96/96 evaluated.
@@ -237,6 +245,10 @@ Tables use the validation macro-F1 checkpoint for each seed. Scores are means wi
 
 <!-- END: BASELINE RESULTS -->
 
+*Both validation Pareto panels use the same scales. Whiskers show one
+sample standard deviation across three fitted seeds. The outlined
+configurations are the non-dominated means on these two outcomes.*
+
 ### What the completed experiments show
 
 On the leakage-controlled split, truncated mmBERT led the primary checkpoint
@@ -247,6 +259,9 @@ multiple-comparison correction. Five of the 16 matched clean–original F1
 comparisons did, all with lower scores on clean. Decreases were larger among
 the 39 documents from previously accepted cross-split families, with wide
 intervals. The protocols also differ in fitting and validation membership.
+A Holm-adjusted result above 0.05 leaves the contrast unresolved.
+To claim practical equivalence, we would require the whole 95% paired
+family-bootstrap interval to fit inside the proposed relevance band.
 [Paired comparisons and compute](notebooks/2.2-model-comparison.ipynb)
 
 ![Clean validation and test quality against training and inference compute](notebooks/figures/2.2-model-comparison/2.2-model-comparison-quality-compute.png)
@@ -272,12 +287,21 @@ historical clean runs, the mean gap between highest chunk and document
 restricted probability increased from **0.161** on 2–4 chunks to **0.328** on
 five or more. Replacing the combined output with maximum cumulative evidence
 lowered severe underclassification from **2.39% to 0.94%** and raised raw cost
-from **0.650 to 0.958**. The checkpoints were trained with mean logits.
-These post-hoc diagnostics motivate matching training with the proposed
-pooling rules. A high chunk score flags a case for evidence auditing.
+from **0.650 to 0.958**. The comparison averages nine chunked encoder and
+context combinations over three seeds, using the same mean-logit checkpoints
+on the 816 supplied test documents. Overclassification rose from **5.42% to
+26.13%** and macro F1 fell from **0.873 to 0.706**. A high chunk score flags a
+case for evidence auditing. It can also be a false alarm whose effect is
+amplified by maximum pooling. Matched training is still pending.
 [Historical aggregation analysis](notebooks/2.5-chunk-aggregation-analysis.ipynb)
 
 ![Historical maximum chunk versus document restricted probability across clean encoder runs](notebooks/figures/2.5-chunk-aggregation-analysis/2.5-chunk-aggregation-analysis-chunk-document-gap.png)
+
+![Illustrative comparison of six document pooling methods](notebooks/figures/2.5-chunk-aggregation-analysis/2.5-chunk-aggregation-analysis-pooling-mechanisms.png)
+
+*Conceptual. Pooling can preserve a strong local signal or let evidence
+interact across chunks. The matched clean suite tests these choices under
+the same fitting splits, seeds and checkpoint criteria.*
 
 The selective-escalation study in entity-targeted sentiment chose a risk
 signal, routing fraction and corrective action. Here we write
@@ -364,7 +388,8 @@ After production, execute notebook 2.0 from a fresh kernel to save its outputs a
 With the completed local production artifacts and the `absa` environment active, run:
 
 ```bash
-python scripts/2.2-model-comparison.py analyse
+python scripts/2.0-scoring.py status --catalogue core
+python scripts/2.2-model-comparison.py analyse --canonical-paths
 python scripts/2.3-decision-analysis.py fit
 python scripts/2.3-decision-analysis.py evaluate
 python scripts/2.4-oof-design.py --folds 3 --reserve-assessment --gpus 2
@@ -449,11 +474,34 @@ The production results show that F1 and severe underclassification can favour di
 
 ## 8. Research roadmap
 
-The leakage-controlled benchmark now grounds the next experiments. Stage 2.4 prepares grouped out-of-fold encoder fits, probability calibration, static fusion and adaptive escalation. We can study contextual evidence, interpretability and external transfer in parallel. Each direction answers a different question about what transfers beyond SensDoc.
+The benchmark covers 96 historical fits under
+`mean-logits--categorical-linear--ce`. Each canonical path resolves to
+the original frozen run ID, with its validation-selected checkpoint,
+learning curves and saved predictions. Aggregate exports use this cohort.
+The separately scoped fixed extension has 198 new clean fits in core and
+243 in full, including hierarchical attention. Core OOF has 328 encoder
+fits and assessment refits. Full OOF has 388. These runs and their learned
+fusion and routing assessments are pending.
+[Coverage and design](notebooks/2.4-oof-policy-learning.ipynb)
 
 ![Conceptual roadmap from dataset integrity and encoder benchmarks through security-aware learning, contextual inference, interpretability, model routing, LLM adaptation and transfer](notebooks/figures/future-work/future-work-research-roadmap.png)
 
-*Conceptual roadmap. The SensDoc encoder benchmark is the starting point. The branches below it are proposed experiments.*
+*Conceptual roadmap. Matched runs enable controlled comparisons of
+aggregation, evidence preservation, context-conditioned competence,
+policy transfer and quality–security–compute trade-offs.*
+
+The adaptive study first freezes policies on group-aware out-of-fold
+development predictions. It then evaluates them on 633 reserved
+documents using development-only encoder refits and reports descriptive
+transfer to the 816 previously inspected test documents. For a cost
+objective, we can write
+$J(\pi)=\mathbb E[C(y,d_\pi(x))+\lambda T_\pi(x)]$,
+with $T$ in seconds and $\lambda$ in raw cost units per second.
+Extra context is worthwhile when the estimated cost saved exceeds
+the incremental compute cost within the allowed call budget.
+[Formal policy and stopping rule](scratchpad/notes/2.4-adaptive-sensitivity-research-report.md)
+
+![Group-separated out-of-fold prediction, policy freeze, reserved assessment and test transfer](notebooks/figures/2.4-oof-policy-learning/2.4-oof-policy-learning-oof-assessment-workflow.png)
 
 ### Learning objectives, model selection and decision strategies
 

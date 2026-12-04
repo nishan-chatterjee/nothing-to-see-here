@@ -47,6 +47,7 @@
 !/notebooks/figures/1.1-data-explorer/1.1-data-explorer-class-vocabulary.png
 !/notebooks/figures/1.2-overlap-analysis/1.2-overlap-analysis-overlap-severity.png
 !/notebooks/figures/1.2-overlap-analysis/1.2-overlap-analysis-length-similarity.png
+!/notebooks/figures/1.2-overlap-analysis/1.2-overlap-analysis-matched-length-distributions.png
 !/notebooks/figures/1.2-overlap-analysis/1.2-overlap-analysis-metadata-agreement.png
 !/notebooks/figures/1.2-overlap-analysis/1.2-overlap-analysis-document-examples.png
 !/notebooks/figures/1.2-overlap-analysis/1.2-overlap-analysis-threshold-sensitivity.png
@@ -87,6 +88,7 @@
 !/notebooks/figures/2.5-chunk-aggregation-analysis/2.5-chunk-aggregation-analysis-historical-escalation.png
 !/notebooks/figures/2.5-chunk-aggregation-analysis/2.5-chunk-aggregation-analysis-historical-pooling.png
 !/notebooks/figures/2.5-chunk-aggregation-analysis/2.5-chunk-aggregation-analysis-paired-length-competence.png
+!/notebooks/figures/2.5-chunk-aggregation-analysis/2.5-chunk-aggregation-analysis-pooling-mechanisms.png
 !/notebooks/figures/2.4-oof-policy-learning/2.4-oof-policy-learning-historical-hardware-fixtures.png
 
 # Python environments, caches, locks and secrets

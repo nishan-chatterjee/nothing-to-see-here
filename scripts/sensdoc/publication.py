@@ -2,6 +2,8 @@
 
 from collections import defaultdict
 from datetime import datetime
+from functools import lru_cache
+import importlib.util
 import math
 import os
 from pathlib import Path
@@ -21,6 +23,103 @@ PLOT_CONTEXT_MARKERS = {
     'truncated': 'o', 'doc-structure-chunks': 's', 'semantic-chunks': 'D',
     'llm-chunks': '^', 'full-context': '*',
 }
+PLOT_CONTEXT_LABELS = {
+    'truncated': 'Truncated', 'doc-structure-chunks': 'Document structure',
+    'semantic-chunks': 'Semantic chunks', 'llm-chunks': 'LLM chunks',
+    'full-context': 'Native full context',
+}
+
+
+def encoder_legend():
+    """Return the encoder colours and context shapes for a shared legend."""
+    from matplotlib.lines import Line2D
+
+    return [
+        *[Line2D([], [], color=colour, lw=2.5, label=MODELS[model][2])
+          for model, colour in PLOT_ENCODER_COLORS.items()],
+        *[Line2D([], [], color='#475967', marker=marker, linestyle='none',
+                 label=PLOT_CONTEXT_LABELS[context])
+          for context, marker in PLOT_CONTEXT_MARKERS.items()],
+    ]
+
+
+@lru_cache(maxsize=1)
+def encoder_catalogue_stage():
+    spec = importlib.util.spec_from_file_location('encoder_catalogue', ROOT/'scripts/2.1-training-encoders.py')
+    stage = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(stage)
+    return stage
+
+
+def historical_artifact_paths(root):
+    """Verify the migration receipt and return one directory per frozen run ID."""
+    root = root.resolve()
+    stage = encoder_catalogue_stage()
+    _, expected = stage.historical_catalogue(root)
+    receipt = read_json(root/'manifest-history/canonical-baseline-v1.json')
+    if receipt != expected or len({entry['run_id'] for entry in receipt['runs']}) != len(receipt['runs']):
+        raise ValueError('Historical migration does not match the frozen controls')
+    stage.verified_historical_paths(root, receipt)
+    return {entry['run_id']: root/entry['canonical_path'] for entry in receipt['runs']}
+
+
+def fixed_catalogue_coverage(root, suite):
+    """Describe clean extension coverage separately from the historical scores."""
+    from .scoring import metric_values, verified_report
+
+    stage = encoder_catalogue_stage()
+    planned = {(model, context, f'{aggregation}--{head}--{loss}'): dict.fromkeys(SEEDS, 'pending')
+               for group, model, context, aggregation in stage.catalogue(suite) if group != 'A'
+               for head, loss, _ in (stage.BUNDLES[aggregation],)}
+    by_slot = defaultdict(dict)
+    baseline_path = root/'experiment-manifest.json'
+    baseline_hash = fingerprint(read_json(baseline_path)) if baseline_path.is_file() else None
+    for path in sorted(root.glob('encoder-catalogue-*.json')):
+        manifest = read_json(path)
+        if (manifest.get('schema_version') != 3 or manifest.get('fixture') is not False
+                or manifest.get('experiment_family') != 'fixed-cumulative'):
+            continue
+        if baseline_hash is None or manifest['historical_manifest_sha256'] != baseline_hash:
+            raise ValueError('Fixed catalogue points to a different historical baseline')
+        stage.validate_experiment_manifest(manifest)
+        _, ledger = stage.ledger_at(root, manifest)
+        for job in manifest['jobs']:
+            config = job['config']
+            if config.get('experiment_family') != 'fixed-extension':
+                continue
+            key = config['model'], config['context'], config['bundle']
+            seed = config['seed']
+            if key in planned and seed in planned[key]:
+                states = ledger['runs'][job['run_id']]
+                by_slot[key, seed].setdefault(job['key'], (job, []))[1].append(states)
+    scored = defaultdict(list)
+    for (key, seed), jobs in by_slot.items():
+        if len(jobs) != 1:
+            planned[key][seed] = 'identity-conflict'
+            continue
+        job, states = next(iter(jobs.values()))
+        if stage.completed(root, job, 'evaluate'):
+            planned[key][seed] = 'evaluated'
+            out = root/job['relative_path']
+            result = verified_report(out, job, 'test-report.json')['results'][PRIMARY_TRACK]
+            scored[key].append(metric_values(result['metrics']))
+        else:
+            trained = stage.completed(root, job, 'train')
+            phase = 'evaluate' if trained else 'train'
+            planned[key][seed] = 'trained' if trained else 'pending'
+            phase_states = {entry[phase]['state'] for entry in states}
+            for state in ('running', 'interrupted', 'failed'):
+                if state in phase_states:
+                    planned[key][seed] = f'{phase}-{state}'
+                    break
+    rows = []
+    for (model, context, bundle), states in planned.items():
+        results = scored[model, context, bundle]
+        rows.append(dict(protocol='clean', model=model, context=context, bundle=bundle,
+                         expected_seeds=len(states), evaluated_seeds=len(results),
+                         seed_status=states, metrics=summarize_seeds(results) if results else None))
+    return dict(suite=suite, extension_expected_runs=len(rows)*len(SEEDS),
+                extension_evaluated_runs=sum(row['evaluated_seeds'] for row in rows), configurations=rows)
 
 DIMENSIONS = {
     'language': ('en', 'fr'),
