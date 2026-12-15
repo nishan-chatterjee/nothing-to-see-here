@@ -17,25 +17,59 @@ We use the English and French business documents released by Ndiaye, Hamdi, Mokh
 | 2.1 | How do individual encoders perform across context and split choices? | 96/96 production runs verified |
 | 2.2 | Which performance differences are supported, and what do they cost? | [Paired comparisons](notebooks/2.2-model-comparison.ipynb) complete |
 | 2.3 | Can calibration and complementary models reduce consequential errors? | [Exploratory policy analysis](notebooks/2.3-decision-policies.ipynb) complete |
-| 2.1 extension | What happens when we train with different evidence pools and heads? | Encoder catalogue prepared, production fits pending |
-| 2.4 | Can policies learned on grouped out-of-fold predictions transfer to reserved assessment? | [Encoder and policy design](notebooks/2.4-oof-policy-learning.ipynb) prepared, production fits pending |
+| 2.1 extension | What happens when we train with different evidence pools and heads? | 243/243 additional clean fits and evaluations complete |
+| 2.4 | Can policies learned on grouped out-of-fold predictions transfer to reserved assessment? | 388/388 OOF/refit fits evaluated; 2,614 development comparisons and 58 frozen policies evaluated |
 | 2.5 | Do saved chunk predictions suggest local evidence dilution or opportunities for escalation? | [Historical diagnostics](notebooks/2.5-chunk-aggregation-analysis.ipynb) complete |
-| Next analyses | Do matched pooling rules preserve evidence, and which policies transfer within a compute budget? | Awaiting matched clean and reserved-assessment outputs |
+| 2.6 | Which corpus properties explain errors and policy transfer? | [Dataset/error analysis](notebooks/2.6-dataset-and-error-analysis.ipynb) and [scientific synthesis](scratchpad/notes/2.5-adaptive-sensitivity-results-and-research-directions.md) |
 | Later | Can models explain contextual sensitivity, specialise or transfer across corpora? | [Research directions](#8-research-roadmap) planned |
+
+### What the completed study shows
+
+More context helps some documents, but it does not produce a reliable overall gain across the 17 mean-logit controls after correction. The validation-nominated BERT semantic hierarchy reaches **0.9144 ± 0.0051 macro F1**, competes with native mmBERT, and exceeds the tested native Longformer by **4.73 F1 points [2.97, 6.57]**. The BERT–mmBERT interval remains inconclusive; similar point scores do not establish equivalence.
+
+The decision objective changes the useful operating point. On 633 reserved assessment documents, the original development-selected policies give:
+
+| Frozen choice | Macro F1 | Mean asymmetric cost | Severe underclassification | Overclassification |
+| --- | ---: | ---: | ---: | ---: |
+| Strongest development-selected individual, native mmBERT | 0.9071 | 0.4961 | 2.05% | 3.48% |
+| Five-model F1-selected average | 0.9347 | 0.2575 | 0.79% | 3.16% |
+| Five-model cost-selected stacker | 0.9161 | 0.1611 | 0.00% | 6.32% |
+| Two-call risk gate | 0.8824 | 0.2148 | 0.16% | 10.11% |
+| Two-call utility router | 0.8564 | 0.2291 | 0.00% | 12.48% |
+
+Against the strongest individual, the cost-selected stacker reduces the reference research cost by **67.5%**, with a paired family interval of **−0.509 to −0.180** and adjusted p = 0.0048. It pays for five predictions and increases unnecessary restriction. Its F1 interval does not establish a half-point non-inferiority margin. The F1 average's gain has a positive conditional interval but narrowly misses its selected-family multiplicity correction (adjusted p = 0.0552). The learned utility system does not establish an advantage over the simpler risk gate. These are objective-specific results under an assumed quadratic cost, not a deployment guarantee.
+
+There is also a consequential implementation finding. **All 90 fixed ordinal fits omit internal and confidential from their argmax predictions at the macro-F1-selected checkpoint.** The learned thresholds remain too closely spaced for either middle class to become the most probable class. Notebook 2.5 proves that restriction and diagnoses alternative rules on OOF development only. These results document the current head/training/decision failure; they cannot support a general conclusion against ordinal learning. None of the 58 originally frozen policies uses an ordinal configuration.
+
+A fixed lexical classifier already reaches **0.8795 F1**. The stronger encoder retains a paired advantage, while terminology position explains part of the context pattern: full mmBERT helps markedly when supplied-class wording is beyond the truncation boundary. Those are retrospective associations with label-conditioned cues. SensDoc still lacks validated spans establishing what the decisive sensitivity evidence is.
+
+The full audit covers **727 completed encoder jobs**, including the 96 historical runs, 243 fixed extensions and 388 OOF/refits, plus **2,614 development comparisons and 58 frozen policies**. All held-out policy metrics and exact call traces reproduce. Existing-suite training and policy operations remaining are **zero**. New development-only diagnoses stay separate from the original freeze.
+
+[Scientific findings, uncertainty and ranked research recommendations](scratchpad/notes/2.5-adaptive-sensitivity-results-and-research-directions.md) · [Complete 97-configuration tables](notebooks/2.0-baseline-analysis.ipynb) · [Dataset and error explanations](notebooks/2.6-dataset-and-error-analysis.ipynb)
+
+![Completed encoder, context and aggregation results](notebooks/figures/2.0-baseline-analysis/2.0-baseline-analysis-extended-macro-f1.png)
+
+*Three-seed means on the shared clean test population. The ordinal panels have the diagnosed mode restriction. Head/loss and cross-chunk representation changes are kept explicit in the matched analysis.*
+
+![Development-to-assessment and test transfer of the original frozen policies](notebooks/figures/2.4-oof-policy-learning/2.4-oof-policy-learning-policy-transfer.png)
+
+*All 58 original policies, with dependent candidates and changing fitting/cohort composition. Reserved assessment provides the stronger within-study transfer check; the supplied test had already been studied.*
 
 ### What makes the same information sensitive?
 
 We distinguish **explicit** evidence stated in one span, **compositional** evidence
 that emerges when several facts are combined, **inferential** evidence obtained
-with permitted outside information, and **contextual** sensitivity that changes
-with the disclosure policy, audience, destination or purpose. An unreleased
+with permitted outside information, and **contextual** disclosure whose appropriateness depends
+on policy, audience, destination and purpose. Authorisation changes the
+disclosure decision while intrinsic document sensitivity can stay fixed. An unreleased
 number can be explicit. A project alias, milestone and dependency can jointly
 reveal a plan. The same document may be suitable for an authorised partner
 review and unsuitable for public release.
 
-We describe the general task as estimating $p(y\mid x,c,E)$ for document $x$,
-policy context $c$ and permitted evidence $E$. SensDoc supplies an implicit
-policy and the classifier receives only $x$. The labels support ordinal
+We distinguish estimating sensitivity $p(y\mid x,E)$ for document $x$ and
+permitted evidence $E$ from choosing a disclosure action under loss
+$L(y,b,c)$ for action $b$ and policy context $c$. SensDoc supplies an implicit
+classification policy and the classifier receives only $x$. The labels support ordinal
 document classification. Evidence mechanisms, policy changes and external
 inference need separate evaluation.
 [Evidence mechanisms and examples](scratchpad/notes/2.4-adaptive-sensitivity-research-report.md)
@@ -273,8 +307,8 @@ models raised test macro F1 from 0.898 to 0.923 and reduced mean cost
 from 0.501 to 0.325. Calibrated minimum-risk decisions cut severe
 underclassification further while increasing overclassification. The
 learned policies used the same development cohort as base checkpoint
-selection. We propose a group-aware out-of-fold pilot with a reserved
-assessment cohort to test whether those gains transfer.
+selection. The completed group-aware out-of-fold study below tests transfer to a reserved
+assessment cohort. These earlier results retain their exploratory status.
 [Decision analysis](notebooks/2.3-decision-policies.ipynb) · [Scientific report and pilot proposal](scratchpad/notes/2.2-baseline-research-report.md)
 
 ![Test performance as models are added in a fixed validation-selected order](notebooks/figures/2.3-decision-policies/2.3-decision-policies-classifier-increments.png)
@@ -292,7 +326,8 @@ context combinations over three seeds, using the same mean-logit checkpoints
 on the 816 supplied test documents. Overclassification rose from **5.42% to
 26.13%** and macro F1 fell from **0.873 to 0.706**. A high chunk score flags a
 case for evidence auditing. It can also be a false alarm whose effect is
-amplified by maximum pooling. Matched training is still pending.
+amplified by maximum pooling. The completed matched-training comparison is
+reported in the updated notebook and scientific synthesis.
 [Historical aggregation analysis](notebooks/2.5-chunk-aggregation-analysis.ipynb)
 
 ![Historical maximum chunk versus document restricted probability across clean encoder runs](notebooks/figures/2.5-chunk-aggregation-analysis/2.5-chunk-aggregation-analysis-chunk-document-gap.png)
@@ -351,7 +386,13 @@ to select a particular run directory.
 ```bash
 python -m scripts.sensdoc.progress                 # Production
 python -m scripts.sensdoc.progress --smoke          # Most recently updated smoke run
+python -m scripts.sensdoc.progress --suite full     # Fixed extension, OOF encoders, and policies
 ```
+
+Use the same suite as the launch chain. The suite view reads the saved ledgers
+and worker snapshots. It counts new fixed-split fits and OOF fits separately
+and shows policy milestones when their result files are saved. Add `--once`
+for a single snapshot.
 
 For a fresh smoke run with the same configuration, add `--smoke-root outputs/baseline-smoke/<new-directory>`
 to the launcher command. To continue production after a Slurm allocation ends, attach to the
@@ -474,14 +515,22 @@ The production results show that F1 and severe underclassification can favour di
 
 ## 8. Research roadmap
 
+The next priorities are independent validation, evidence annotation and matched deployment costs. The report proposes **320 documents** with two independent annotators and expert adjudication (about **170 person-hours**), followed by **40 counterfactual families** with roughly six human-validated variants each (a separate provisional **60–80 hours**). A representative sample and deliberately difficult challenge cases serve different purposes and will be reported separately.
+
+GovSensitivity is a domain-relevant candidate whose access/licence terms need confirmation. TAB supports privacy-evidence localisation; ConfAIde and PrivacyLens support context-conditioned disclosure tasks. Their native labels do not map automatically to SensDoc's four ranks. MultiEURLEX, QASPER and MuSiQue offer auxiliary multilingual or evidence-composition tests. The [resource review and proposed annotation schema](scratchpad/notes/2.5-adaptive-sensitivity-results-and-research-directions.md#18-external-resources-evidence-annotation-and-counterfactual-evaluation) records sizes, licences, task differences and practical next steps.
+
+A small frozen set of strong individual, static and adaptive choices should be tested under common call/time budgets and an explicit policy. A targeted ordinal experiment must first correct and validate the threshold scale/optimisation. Larger LLM, joint-expert, graph, distillation and reinforcement-learning studies remain conditional on a specific capability gap and suitable annotations. No new training programme is started by this analysis.
+
 The benchmark covers 96 historical fits under
 `mean-logits--categorical-linear--ce`. Each canonical path resolves to
 the original frozen run ID, with its validation-selected checkpoint,
 learning curves and saved predictions. Aggregate exports use this cohort.
 The separately scoped fixed extension has 198 new clean fits in core and
 243 in full, including hierarchical attention. Core OOF has 328 encoder
-fits and assessment refits. Full OOF has 388. These runs and their learned
-fusion and routing assessments are pending.
+fits and assessment refits. Full OOF has 388. The full fixed extension and
+OOF/refit study have completed, followed by 2,614 development policy
+comparisons, 58 frozen policies and held-out evaluation. Six original H100
+execution scenarios provide bounded measured costs.
 [Coverage and design](notebooks/2.4-oof-policy-learning.ipynb)
 
 ![Conceptual roadmap from dataset integrity and encoder benchmarks through security-aware learning, contextual inference, interpretability, model routing, LLM adaptation and transfer](notebooks/figures/future-work/future-work-research-roadmap.png)
@@ -490,8 +539,8 @@ fusion and routing assessments are pending.
 aggregation, evidence preservation, context-conditioned competence,
 policy transfer and quality–security–compute trade-offs.*
 
-The adaptive study first freezes policies on group-aware out-of-fold
-development predictions. It then evaluates them on 633 reserved
+The completed adaptive study froze policies on group-aware out-of-fold
+development predictions. It evaluated them on 633 reserved
 documents using development-only encoder refits and reports descriptive
 transfer to the 816 previously inspected test documents. For a cost
 objective, we can write
@@ -507,7 +556,7 @@ the incremental compute cost within the allowed call budget.
 
 When do standard classification metrics reflect the consequences of assigning the wrong sensitivity level? We plan to compare cross-entropy with weighted, focal, ordinal and asymmetric cost-sensitive objectives. We’ll compare configurations on macro F1, probability calibration, ordinal agreement, underclassification risk and computational efficiency. The Pareto frontier can show which configurations offer different trade-offs and help us choose candidates for the next experiments.
 
-Our first fixed-model experiments compare ordinary argmax and calibrated minimum-risk decisions. Next we can assess which gains transfer on held-out data, then add confidence thresholds or abstention when we can specify their review costs.
+The fixed-model experiments compare argmax and calibrated minimum-risk decisions, and the completed OOF study evaluates their policy transfer. The next checks are independent validation and calibration transfer. Confidence-based abstention or human review would require explicit review costs.
 
 ### Contextual sensitivity inference
 
@@ -529,7 +578,7 @@ We can then mask or remove that evidence, keep only the nominated evidence, subs
 
 Can we learn which classifier, or combination of classifiers, to trust for a particular document? We’ll look at where individual models are competent by class, language and document length, and at what their confidence, calibration, uncertainty and disagreement tell us. Monte Carlo dropout and deep ensembles are candidates for estimating uncertainty.
 
-We’ll compare independent classifiers, static ensembles, class-dependent combinations and learned instance-level routing. Given the predictions, uncertainty, prior competence and potential misclassification cost, a policy could accept a prediction, combine predictions, consult another model, escalate for review or abstain. We’ll learn these policies from leakage-controlled out-of-fold predictions or separately reserved development data, then test them on held-out documents. Later, we may jointly fine-tune complementary experts with a learned gate to see whether they specialise more effectively than independently trained classifiers.
+The completed study compares independent classifiers, static fusion and two-call learned routing. A larger study can investigate class-dependent combinations and longer instance-level policies. Given the predictions, uncertainty, prior competence and potential misclassification cost, a policy could accept a prediction, combine predictions, consult another model, escalate for review or abstain. The original 58 policies were learned from group-aware out-of-fold predictions, frozen and tested on held-out documents. Additional policy development after inspecting these outcomes requires a future independent evaluation. Later, we may jointly fine-tune complementary experts with a learned gate to see whether they specialise more effectively than independently trained classifiers.
 
 ![Proposed routing architecture with multiple classifiers, their predictions and uncertainty, a learned decision model, and four possible actions](notebooks/figures/future-work/future-work-learned-routing.png)
 
@@ -539,7 +588,7 @@ We’ll compare independent classifiers, static ensembles, class-dependent combi
 
 We plan to compare encoder classifiers, generative LLMs and specialised decision models under the same evaluation protocol. For the generative baseline, we’ll start with locally hosted Gemma 4 12B and compare zero-shot, few-shot and DSPy-optimised classification. Prompt and program optimisation will be evaluated separately from changes to model weights. [Gemma 4 12B model card](https://huggingface.co/google/gemma-4-12B) · [DSPy documentation](https://dspy.ai/)
 
-We’ll begin the specialised comparison with GLiDE-9B and investigate its native decision interface. Where the supported training interfaces allow it, we’ll study supervised fine-tuning, distillation and reinforcement learning (RL) for classification, evidence-grounded reasoning and security-aware decisions. We’re also interested in whether a decision model can learn to select, combine or escalate predictions from other trained classifiers. [GLiDE-9B model card](https://huggingface.co/fastino/GLiDE-9B)
+We’ll begin the specialised comparison with GLiDE-9B and investigate its native decision interface. Where the supported training interfaces allow it, we’ll study supervised fine-tuning, distillation and reinforcement learning (RL) for classification, evidence-grounded reasoning and security-aware decisions. GLiDE returns probabilities for typed decisions and does not generate rationales. A separate generative model can propose evidence explanations for human-validated intervention tests. We’re also interested in whether a decision model can select, combine or escalate already available predictions under an explicit cost. [GLiDE-9B model card](https://huggingface.co/fastino/GLiDE-9B)
 
 ### Transfer learning and external generalisation
 

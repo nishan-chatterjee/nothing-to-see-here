@@ -190,9 +190,20 @@ keeps its split, catalogue, refit and OOF artifacts local.
 | [1.1](notebooks/1.1-data-explorer.ipynb) | 4 | Dataset, vocabulary and tokenisation |
 | [1.2](notebooks/1.2-overlap-analysis.ipynb) | 8 | Overlap, thresholds and approved splits |
 | [1.3](notebooks/1.3-chunking-analysis.ipynb) | 2 | Chunk lengths, fallbacks and boundaries |
-| [2.0](notebooks/2.0-baseline-analysis.ipynb) | 8 | Baselines, Pareto, selection and calibration |
-| [2.2](notebooks/2.2-model-comparison.ipynb) | 6 | Paired comparisons, subgroup performance and compute |
-| [2.3](notebooks/2.3-decision-policies.ipynb) | 8 | Decision rules, ensemble replay and policy design |
-| [2.4](notebooks/2.4-oof-policy-learning.ipynb) | 5 | Sensitivity mechanisms, policy and assessment design |
-| [2.5](notebooks/2.5-chunk-aggregation-analysis.ipynb) | 5 | Pooling, evidence, subgroup composition and gates |
+| [2.0](notebooks/2.0-baseline-analysis.ipynb) | 10 | Baselines, Pareto, selection and calibration |
+| [2.2](notebooks/2.2-model-comparison.ipynb) | 10 | Paired comparisons, subgroup performance and compute |
+| [2.3](notebooks/2.3-decision-policies.ipynb) | 9 | Decision rules, ensemble replay and policy design |
+| [2.4](notebooks/2.4-oof-policy-learning.ipynb) | 11 | Sensitivity mechanisms, policy and assessment design |
+| [2.5](notebooks/2.5-chunk-aggregation-analysis.ipynb) | 7 | Pooling, evidence, subgroup composition and gates |
+| [2.6](notebooks/2.6-dataset-and-error-analysis.ipynb) | 4 | Dataset shortcuts, subgroup errors and conditional competence |
 | [Research roadmap](notebooks/future-work.ipynb) | 3 | Research progression, inference and routing |
+
+## Completed-cohort scientific synthesis
+
+`scripts/2.6-research-analysis.py` audits the 339 cumulative fixed and 388 OOF/refit jobs, builds local aligned arrays, reports all 97 clean configurations and checkpoint tracks, evaluates matched factor contrasts, replays the original 58 frozen policies and studies aggregate dataset/error associations. Its actions are `audit`, `tables`, `matched`, `checkpoint-check`, `policies`, `dataset`, `ordinal` and `publish`. The last action exports reviewed aggregate schemas only.
+
+`notebooks/2.6-dataset-and-error-analysis.ipynb` complements the updated 2.0–2.5 analyses with subgroup composition, a fixed lexical baseline and exploratory conditional competence. Its exported figures follow the existing notebook-stem convention. `outputs/research-analysis/` contains private caches and analysis receipts. The reviewed public numerical tables are `outputs/publication/extended-clean-results.json`, `adaptive-policy-results.json`, `matched-extension-comparisons.json` and `dataset-behaviour.json`.
+
+The scientific narrative is in `scratchpad/notes/2.5-adaptive-sensitivity-results-and-research-directions.md`. Scope is versioned in `scratchpad/plans/2.5-comprehensive-scientific-analysis.md`; execution and publication checks are recorded separately in `scratchpad/notes/2.6-research-analysis-implementation.md`.
+
+The `ordinal` action diagnoses the current threshold/mode restriction and writes separate development-only decision-rule diagnostics. It does not change checkpoints, the original policy freeze or trainer behaviour.
