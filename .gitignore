@@ -141,3 +141,12 @@ __pycache__/
 !/notebooks/figures/2.6-dataset-and-error-analysis/2.6-dataset-and-error-analysis-conditional-competence.png
 !/notebooks/figures/2.4-oof-policy-learning/2.4-oof-policy-learning-fixed-order-policy-increments.png
 !/notebooks/figures/2.5-chunk-aggregation-analysis/2.5-chunk-aggregation-analysis-trained-chunk-interventions.png
+
+# Reviewed saved-prediction calibration and correction diagnostics
+!/notebooks/figures/2.8-calibration-and-correction-analysis/
+!/notebooks/figures/2.8-calibration-and-correction-analysis/2.8-calibration-and-correction-analysis-top-label-reliability.png
+!/notebooks/figures/2.8-calibration-and-correction-analysis/2.8-calibration-and-correction-analysis-classwise-reliability.png
+!/notebooks/figures/2.8-calibration-and-correction-analysis/2.8-calibration-and-correction-analysis-disagreement-and-shared-errors.png
+!/notebooks/figures/2.8-calibration-and-correction-analysis/2.8-calibration-and-correction-analysis-error-detection-and-retained-risk.png
+!/notebooks/figures/2.8-calibration-and-correction-analysis/2.8-calibration-and-correction-analysis-corrections-and-introduced-harms.png
+!/notebooks/figures/2.8-calibration-and-correction-analysis/2.8-calibration-and-correction-analysis-expected-and-realised-cost.png
